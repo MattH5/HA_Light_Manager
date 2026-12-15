@@ -1,0 +1,18 @@
+{
+  "name": "light-manager-panel",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/panel.ts --bundle --format=esm --minify --target=es2021 --outfile=../custom_components/light_manager/frontend/light-manager-panel.js && rm -rf ../custom_components/light_manager/frontend/chunks && esbuild src/cards/cards.ts --bundle --splitting --format=esm --minify --target=es2021 --outdir=../custom_components/light_manager/frontend --entry-names=light-manager-[name] --chunk-names=chunks/[name]-[hash]",
+    "watch": "npm run build -- --watch",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "lit": "3.2.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "typescript": "5.7.3"
+  }
+}

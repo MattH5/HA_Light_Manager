@@ -1,0 +1,116 @@
+flowchart TB
+  subgraph HA["Home Assistant core"]
+    bus["Event bus / state machine<br/>(light states, service calls, registries)"]
+    svc["light / switch / scene / hue services"]
+    lovelace["Dashboards (Lovelace)"]
+  end
+
+  subgraph INT["Integration setup"]
+    init["__init__.py<br/>setup, services, panel + cards URL"]
+    flow["config_flow.py"]
+    consts["const.py<br/>domain, action types, URLs"]
+    diag["diagnostics.py"]
+    sysh["system_health.py"]
+  end
+
+  subgraph STORE["Storage"]
+    store["store.py<br/>config store: data + meta (settings, markers)<br/>runtime store: cache (runtime, looks, undo, ...)"]
+    mig["migrations.py<br/>migrate_item / migrate_config,<br/>default bookkeeping + upgrades"]
+    defaults["defaults.py<br/>default scenes, plans, restore"]
+  end
+
+  subgraph ENG["Engine (runtime)"]
+    engine["engine.py<br/>lifecycle, rooms, apply,<br/>holds, status"]
+    commands["engine_commands.py<br/>actions, room ownership,<br/>cancellation and retries"]
+    snapshots["engine_snapshots.py<br/>preview owner, Undo revision,<br/>snapshot lock"]
+    dyn["engine_dynamic.py<br/>colour / Breathe / Flicker clocks<br/>indexed Flicker targets"]
+    ctl["engine_controls.py<br/>bindings, relay listeners<br/>motion and media ownership"]
+    det["engine_detect.py<br/>outside-change detection"]
+    plans["engine_plans.py<br/>plan timer, twilight tick"]
+    shared["engine_shared.py<br/>constants, RoomRuntime"]
+    logic["light_logic.py (pure)<br/>brightness pipeline, scene parts,<br/>command parameters"]
+    sender["sender.py · Sender<br/>contexts, expectations,<br/>tracked per-network calls,<br/>throttle slots (only when strained)"]
+    health["network_health.py<br/>HealthMonitor: per-network stats,<br/>healthy / strained / overloaded,<br/>throttle rate, scene flags"]
+    ehealth["engine_health.py<br/>network map, 10 s tick, dropouts,<br/>logbook, Repairs issue"]
+    groups["light_groups.py<br/>group detection, validated light IDs"]
+    helpers["relays.py · buttons.py"]
+    ext["external.py<br/>HA and Hue scene discovery"]
+  end
+
+  subgraph API["Panel API and entities"]
+    ws["websocket_api.py<br/>light_manager/* commands,<br/>config writer, subscribe payload"]
+    sel["select.py<br/>select.&lt;room&gt;_scene"]
+    scn["scene.py<br/>scene.lm_&lt;room&gt;_&lt;scene&gt;"]
+    img["images.py<br/>swatches, photos"]
+  end
+
+  subgraph FE["Frontend (frontend/src)"]
+    panel["panel.ts (element, lifecycle)"]
+    pstore["store.ts<br/>PanelStore: config, editor, toasts, _ws"]
+    views["views/view.ts · rooms.ts · room-editor.ts<br/>scenes.ts · colour.ts · plans.ts<br/>controls.ts · conflicts.ts<br/>dashboard.ts · settings.ts"]
+    ui["components.ts · scene-picture.ts<br/>styles.ts · views/panel-styles.ts"]
+    cards["cards/cards.ts<br/>dashboard cards + pop-up"]
+    strat["cards/strategy.ts<br/>automatic section"]
+    editors["cards/editors.ts<br/>card + section editors<br/>(lazy chunk)"]
+    sharedfe["drag.ts · sortable.ts · cardtypes.ts<br/>types.ts · util.ts<br/>look.ts (dot colour, on tints, room icons)<br/>health.ts (network health wording)"]
+  end
+
+  init --> consts
+  init --> store
+  init --> engine
+  init --> ws
+  store --> mig
+  mig --> defaults
+  ws -- "save / validate detached import<br/>before preview and replacement" --> mig
+  ws -- "save recovery copy first<br/>Undo checks copy ID" --> store
+  engine --> store
+  engine --- commands
+  engine --- snapshots
+  commands --> shared
+  snapshots -- "guard each room on restore" --> commands
+  engine --- dyn
+  engine --- ctl
+  engine --- det
+  engine --- plans
+  dyn & ctl & det & plans --> shared
+  engine --> helpers
+  engine -- "exclude groups from areas and extras" --> groups
+  engine -- "discover scenes and recheck zones" --> ext
+  ext -- "check Hue zone members" --> groups
+  sender -- "complete matching batches" --> groups
+  bus -- "state_changed, call_service,<br/>registry updates" --> engine
+  engine --> logic
+  engine -- "scene colour + slider level<br/>in the same light command" --> sender
+  sender --> logic
+  sender -- "turn_on / turn_off<br/>(own context, blocking, in a task)" --> svc
+  sender -- "sends, call time + errors" --> health
+  det -- "confirmations" --> health
+  engine --- ehealth
+  ehealth -- "tick, dropouts" --> health
+  health -. "throttle rate, busy" .-> sender
+  ehealth -- "Repairs issue, logbook" --> bus
+  sysh --> health
+  engine -- "revision + changed room attributes" --> sel
+  engine -- "revision + active scene changes" --> scn
+  engine -- "shared live status + revision" --> ws
+  ws -- "serialized edits / ordered runs" --> engine
+  engine -- "external scene service returns<br/>before slider adjustment" --> svc
+  snapshots -- "capture and restore" --> svc
+  ws -- "validate photo uploads" --> img
+  img -- "photo tokens" --> store
+  sel & scn --> img
+  panel --> pstore
+  panel --> views
+  panel --> ui
+  views -- "this.s" --> pstore
+  pstore <-- "full snapshot, then live status<br/>save and run" --> ws
+  cards -- "reads select attributes" --> sel
+  cards -- "run_action" --> init
+  cards -- "select_option" --> sel
+  cards -- "warmth" --> svc
+  strat --> lovelace
+  cards --> lovelace
+  views --> sharedfe
+  cards --> sharedfe
+  cards & strat -. "import() on getConfigElement" .-> editors
+  store -- "collection counts only" --> diag

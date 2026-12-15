@@ -1,0 +1,5 @@
+# Home Assistant 2025.1.0 on Python 3.12
+pytest-homeassistant-custom-component==0.13.201
+home-assistant-frontend==20250103.0
+# This older test harness treats the pycares 5 shutdown thread as a leaked thread.
+pycares==4.5.0

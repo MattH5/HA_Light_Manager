@@ -1,0 +1,128 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Light Manager",
+        "description": "Adds the Light Manager panel to the sidebar. All configuration happens in the panel."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Light Manager is already set up."
+    }
+  },
+  "services": {
+    "apply_scene": {
+      "name": "Apply scene",
+      "description": "Apply a Light Manager scene to rooms and choose how long it holds before the room goes back to its plan.",
+      "fields": {
+        "room": {
+          "name": "Room",
+          "description": "Light Manager room names (or use the target)."
+        },
+        "scene": {
+          "name": "Scene",
+          "description": "Scene name."
+        },
+        "hold": {
+          "name": "Hold",
+          "description": "How long the scene holds before the room goes back to its plan."
+        },
+        "duration": {
+          "name": "Duration",
+          "description": "For hold: duration."
+        },
+        "transition": {
+          "name": "Transition",
+          "description": "Fade time in seconds."
+        },
+        "only_if_on": {
+          "name": "Only if on",
+          "description": "Only apply to rooms whose lights are already on."
+        }
+      }
+    },
+    "resume": {
+      "name": "Hand back",
+      "description": "Hand lights or rooms back to Light Manager after another automation or a person changed them.",
+      "fields": {
+        "room": {
+          "name": "Room",
+          "description": "Light Manager room names (or use the target)."
+        },
+        "apply": {
+          "name": "Apply now",
+          "description": "Put the lights straight back to Light Manager's current scene."
+        }
+      }
+    },
+    "run_action": {
+      "name": "Run action",
+      "description": "Run a Light Manager action on rooms.",
+      "fields": {
+        "room": {
+          "name": "Room",
+          "description": "Light Manager room names (or use the target)."
+        },
+        "action": {
+          "name": "Action",
+          "description": "Action to run."
+        },
+        "scene": {
+          "name": "Scene",
+          "description": "Scene name for on/scene actions."
+        },
+        "step": {
+          "name": "Step",
+          "description": "Brightness step % for dim actions."
+        },
+        "scene_entity": {
+          "name": "Hue or HA scene",
+          "description": "For external_scene: a Hue or Home Assistant scene starred in the room's scene list."
+        },
+        "level": {
+          "name": "Level",
+          "description": "Brightness % for the brightness action (turns the room on if it is off)."
+        },
+        "fade": {
+          "name": "Fade",
+          "description": "Fade time in seconds."
+        }
+      }
+    }
+  },
+  "selector": {
+    "hold": {
+      "options": {
+        "until_off": "Until the lights go off",
+        "until_next_period": "Until the next plan change",
+        "duration": "For a set time",
+        "until_released": "Until handed back"
+      }
+    },
+    "action": {
+      "options": {
+        "toggle": "Toggle",
+        "on": "On",
+        "off": "Off",
+        "scene": "Set scene",
+        "cycle": "Cycle scenes",
+        "dim_up": "Brighter",
+        "dim_down": "Dimmer",
+        "brightness": "Set brightness",
+        "auto": "Auto",
+        "external_scene": "Hue or HA scene"
+      }
+    }
+  },
+  "issues": {
+    "network_overloaded": {
+      "title": "{network} is overloaded",
+      "description": "For about 10 minutes, {network} has been slow to confirm, missing or rejecting many of the light commands Light Manager sends, or other devices on it dropped out. Light Manager has slowed its changing scenes on this network until it keeps up again; scene changes, switches and cards are not held back.\n\nLight Manager only counts its own commands, so other traffic may be part of it. The changing scenes sending the most commands were: {scenes}. A longer colour interval, Flicker on fewer lights, or changing colours all together (one group command per step) lightens the load.\n\nThis message clears by itself once the network is healthy again."
+    }
+  },
+  "system_health": {
+    "info": {
+      "networks": "Light networks"
+    }
+  }
+}

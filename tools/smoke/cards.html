@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;font-family:Roboto,system-ui,sans-serif">
+<!-- Cards in light (?light) or dark (?dark): Study off, Laundry on Bright (5000K), Kitchen on Night (2200K). -->
+<style>body{background:#f4f4f2;padding:12px;width:360px;display:flex;flex-direction:column;gap:10px} body.dark{background:#141416}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}</style>
+<script>
+customElements.define('ha-icon', class extends HTMLElement {});
+const dark = location.search.includes('dark'); if (dark) document.body.classList.add('dark');
+// as select.py sends them: kelvin for whites, color (hex) for everything
+const SC = [['Morning', 4000, '#ffcea6'], ['Bright', 5000, '#ffe4ce'], ['Golden hour', 3200, '#ffb87b'], ['Relax', 2700, '#ffa757'],
+  ['Evening', 2500, '#ff9f46'], ['Night', 2200, '#ff9227'], ['Movie night', null, '#7a3cff'], ['Night light', 2000, '#ff890e']];
+const scenes = SC.map(([name, kelvin, color], i) => ({ id: 's' + i, name, icon: 'mdi:palette', color, ...(kelvin ? { kelvin } : {}), picture: '/x.svg?v=1', favourite: true }));
+const L = (on, k, bri) => ({ state: on ? 'on' : 'off', attributes: { supported_color_modes: ['color_temp'], brightness: on ? bri : null, color_temp_kelvin: on ? k : null, min_color_temp_kelvin: 2000, max_color_temp_kelvin: 6500 } });
+const room = (id, name, on, scene) => ({ state: scene, attributes: { room_id: id, room_name: name, room_icon: 'mdi:sofa-outline', on, active_scene: scene, scenes, lights: ['light.' + id] } });
+window.hass = { config: { version: '2026.11.1' }, themes: { darkMode: dark }, callService: async () => {},
+  entities: {}, states: {
+    'select.study_scene': room('study', 'Study', false, 'Auto'), 'light.study': L(false),
+    'select.laundry_scene': room('laundry', 'Laundry', true, 'Bright'), 'light.laundry': L(true, 5000, 255),
+    'select.kitchen_scene': room('kitchen', 'Kitchen', true, 'Night'), 'light.kitchen': L(true, 2200, 102),
+    'select.passageway_scene': room('passageway', 'Passageway', false, 'Auto'), 'light.passageway': L(false) } };
+window.cardsReady = import('/light-manager-cards.js').then(async () => {
+  const add = (type, entity, extra = {}, parent = document.body) => { const el = document.createElement(`light-manager-${type}-card`);
+    el.setConfig({ type: `custom:light-manager-${type}-card`, entity, ...extra }); el.hass = window.hass; parent.append(el); return el; };
+  add('hue', 'select.study_scene', { brightness: true }); add('hue', 'select.laundry_scene', { brightness: true });
+  add('hue', 'select.kitchen_scene', { brightness: false }); add('hue', 'select.study_scene', { brightness: false });
+  add('slider', 'select.laundry_scene'); add('slider', 'select.study_scene'); add('room', 'select.kitchen_scene');
+  add('scenes', 'select.kitchen_scene');
+  const g = document.createElement('div'); g.className = 'grid'; document.body.append(g);
+  for (const e of ['study', 'laundry', 'kitchen', 'passageway']) add(e === 'passageway' ? 'icon-toggle' : 'toggle', `select.${e}_scene`, {}, g);
+  await new Promise((r) => setTimeout(r, 100));
+});
+</script>

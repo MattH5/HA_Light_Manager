@@ -1,0 +1,45 @@
+# Release checks
+
+Work from a clean checkout of the proposed commit. Keep builds for testing separate from
+the published release until the maintainer has reviewed the results.
+
+## Verify the tree
+
+1. Match the manifest, frontend package, changelog and architecture versions. Check the
+   documentation and issue links. Review the [licence](../LICENSE), [credits](../CREDITS.md)
+   and third-party notices distributed with the integration.
+2. Follow [CONTRIBUTING.md](../CONTRIBUTING.md) for the isolated tests, frontend build and
+   mock browser checks. Verify a fresh build leaves tracked files unchanged and no extra
+   chunks appear. Run Home Assistant's hassfest validator on the exact release tree.
+3. Scan a complete clone with `gitleaks git --log-opts="--all" --redact=100` and scan
+   the unpacked distribution with `gitleaks dir --redact=100 <directory>`.
+   Inspect every branch and tag before changing visibility. Review commit identities,
+   issue content, images, generated assets, sample data, links and archive contents.
+4. Check current distribution requirements against the official documentation for the
+   intended installation channel. Validate the actual repository URL, version selection,
+   upgrade path and brand assets before advertising availability.
+
+## Test in an isolated Home Assistant instance
+
+Use an empty test profile with synthetic lights, then a backed-up profile for upgrade testing.
+Test the minimum supported Home Assistant version and the latest supported stable version.
+Keep a record of exact versions, commit and results.
+
+- Copy the entire `custom_components/light_manager/` directory. Restart, add the integration,
+  open the sidebar and set up a room. Confirm the six cards appear without extra resources.
+- Check a white-only light, a colour light, different brightness trims, a custom room and a
+  group. Verify full and partial commands, scene holds, Auto and manual takeover. Check
+  actual service targets separately from state reports and physical observations.
+- Verify panel reconnect, phone scrolling, sliders, preview cancellation, dashboard creation
+  and Undo. Check that diagnostics contain only collection counts from this integration.
+- Test upgrade, restart, removal and reinstallation. Confirm services and the sidebar are
+  removed on unload and restored once on setup. Check existing dashboard references.
+- To roll back, restore the verified pre-upgrade backup, restart and confirm the previous
+  version and configuration. A configuration export alone does not include uploaded photos.
+
+## Publish only after review
+
+Confirm the commit and outstanding limitations with the maintainer. Review visibility,
+private vulnerability reporting and repository permissions. Tag the approved commit with
+`vX.Y.Z`, publish the corresponding notes and verify a fresh install from the published
+version. Keep device testing and publication separate from unattended builds.

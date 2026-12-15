@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><body>
+<!-- Cards bundle loaded twice (as HA might): the automatic section must register once. -->
+<script type="module" src="/light-manager-cards.js?a"></script>
+<script type="module" src="/light-manager-cards.js?b"></script>
+<script>
+window.hass = { config: { version: '2026.11.1' }, themes: {}, entities: {
+    'select.study_scene': { platform: 'light_manager' }, 'select.laundry_scene': { platform: 'light_manager' }, 'select.other': { platform: 'template' } },
+  states: {
+    'select.study_scene': { state: 'Auto', attributes: { room_id: 'study', room_name: 'Study', scenes: [], lights: [] } },
+    'select.laundry_scene': { state: 'Auto', attributes: { room_id: 'laundry', room_name: 'Laundry', scenes: [], lights: [] } },
+    'select.other': { state: 'x', attributes: { room_id: 'nope', scenes: [] } } } };
+</script>

@@ -1,0 +1,26 @@
+{
+  "domain": "light_manager",
+  "name": "Light Manager",
+  "after_dependencies": [
+    "logbook"
+  ],
+  "codeowners": [
+    "@MattH5"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "http",
+    "frontend",
+    "panel_custom",
+    "websocket_api",
+    "device_automation",
+    "scene"
+  ],
+  "documentation": "https://github.com/MattH5/HA_Light_Manager",
+  "integration_type": "service",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/MattH5/HA_Light_Manager/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "1.0.0"
+}
