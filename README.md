@@ -1,8 +1,8 @@
 # Light Manager for Home Assistant
 
-When you’re cooking dinner, you want plenty of light in the kitchen. At 2 am, you just want to find the tap.
+Light Manager lets you choose how each room is lit throughout the day. You can set up scenes and schedule them around sunrise, sunset or a time you choose, all from the Home Assistant sidebar.
 
-With Light Manager, you can use the same switch for both. Pick a daily plan and the lights come on brighter or softer depending on the time. You don’t need to write any automations.
+It comes with 26 scenes and six daily plans. You can use them as they are, change them or make your own.
 
 [Try it in one room](#try-it-in-one-room) · [Take a look around](docs/FEATURES.md)
 
@@ -11,15 +11,13 @@ With Light Manager, you can use the same switch for both. Pick a daily plan and 
   <img src="docs/images/plans-phone.png" width="320" alt="Daily timelines showing when the lounge and study change scenes">
 </p>
 
-## What happens at sunset?
+## How daily plans work
 
-Say you’ve picked the **Everyday** plan for the lounge. Half an hour before sunset, the lights fade to a warmer white. An hour after sunset, they dim a little more.
+On the **Everyday** plan, the lights gradually shift to a warmer white half an hour before sunset. An hour after sunset, they dim a little more.
 
-If the lights are off, they stay off. Switch them on after dinner and you’ll get the evening scene straight away.
+The plan only changes lights that are already on. If the room is dark, it stays dark until you switch the lights on. They’ll come on with the scene scheduled for that time.
 
-Want a bit more light for your book? Tap **Reading**. If you’ve got colour bulbs, try **Aurora** and watch the colours slowly shift. Tap **Auto** to go back to the plan.
-
-You can tweak any of the 26 scenes and six daily plans, or make your own.
+You can choose another scene at any point, from **Reading** to the slowly changing colours of **Aurora**. Tap **Auto** to go back to the plan.
 
 ## Try it in one room
 
