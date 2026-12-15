@@ -4,7 +4,9 @@ Light Manager gives every room in Home Assistant a set of lighting scenes and a 
 the day. It works with the lights, switches and sensors you already have. Everything is set up in its own sidebar
 page, with no YAML and no automations to write.
 
-Screenshots use a fictional setup. Home Assistant icons are omitted in these mock views.
+These examples use fictional rooms. Some screenshots omit Home Assistant icons.
+
+[Set up your first room](../README.md#try-it-in-one-room) · [Dashboard examples](DASHBOARDS.md) · [Settings and automations](REFERENCE.md)
 
 ## Rooms at a glance
 
