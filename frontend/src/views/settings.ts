@@ -35,15 +35,15 @@ export function badColour(v: unknown, path = ""): string | undefined {
 
 /** Getting started guide: five steps, each with the tab it jumps to, and two tips. Keep the copy short for phone screens. */
 const GUIDE_STEPS: { icon: string; name: string; text: string }[] = [
-  { icon: "mdi:sofa-outline", name: "Rooms", text: 'Choose the rooms to manage ("Set up more rooms"). Each uses the lights in its HA area.' },
-  { icon: "mdi:calendar-clock", name: "Plans", text: 'Give each room a daily plan: it changes the scene through the day. "No plan" leaves a room to you.' },
-  { icon: "mdi:palette", name: "Scenes", text: 'Open a room to pick a scene now; "Auto" goes back to the plan. Stars on the Scenes page make a scene a favourite in all rooms (or the ones you pick); stars in a room\'s scene list are just for that room and set the order on cards.' },
-  { icon: "mdi:light-switch", name: "Controls", text: "Link wall switches, remotes, motion or door sensors and TVs so they control a room. For more, your own HA automations can use every scene: each is a scene entity." },
-  { icon: "mdi:view-dashboard-outline", name: "Dashboard", text: 'Use "Make a dashboard" to add room cards to your Home Assistant dashboard.' },
+  { icon: "mdi:sofa-outline", name: "Rooms", text: 'Choose “Set up more rooms” and check which lights to include from each area.' },
+  { icon: "mdi:calendar-clock", name: "Plans", text: 'Pick a daily plan or a default scene. Choose “No plan” for manual control.' },
+  { icon: "mdi:palette", name: "Scenes", text: 'Choose a scene in a room. Auto restores its plan or default. Star scenes for all rooms in Scenes, or set favourites and card order in one room.' },
+  { icon: "mdi:light-switch", name: "Controls", text: 'Link a switch, remote, sensor or TV to a room. You can also use scene entities in automations.' },
+  { icon: "mdi:view-dashboard-outline", name: "Dashboard", text: 'Choose “Make a dashboard” to add room cards.' },
 ];
 const GUIDE_TIPS: [string, string][] = [
   ["mdi:gesture-swipe-horizontal", "Drag a room sideways to dim it."],
-  ["mdi:undo-variant", 'Changed too much? Settings has Undo and "Restore defaults".'],
+  ["mdi:undo-variant", 'Find Undo and Restore defaults in Settings.'],
 ];
 
 const sections = { rooms: "Rooms", scenes: "Scenes", schedules: "Daily plans", bindings: "Controls" } as const;

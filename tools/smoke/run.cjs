@@ -474,6 +474,17 @@ const panel = () => document.querySelector('light-manager-panel');
     });
     if (!first.open || !first.saved) errs.push(`${theme}: guide not shown/remembered on first open ${JSON.stringify(first)}`);
     if (!first.fits) errs.push(`${theme}: guide doesn't fit a 390x760 screen`);
+    // The default system font differs across runners. Check a wider fallback as well.
+    const overflow = await ph.evaluate(async () => {
+      const panel = document.querySelector('light-manager-panel');
+      const body = panel.renderRoot.querySelector('lm-dialog').shadowRoot.querySelector('.body');
+      panel.style.setProperty('--ha-font-family-body', '"DejaVu Sans", sans-serif');
+      await document.fonts.ready;
+      const extra = body.scrollHeight - body.clientHeight;
+      panel.style.removeProperty('--ha-font-family-body');
+      return extra;
+    });
+    if (overflow > 1) errs.push(`${theme}: guide overflows by ${overflow}px with the fallback font`);
     await ph.screenshot({ path: path.join(out, `${theme}-guide-first.png`) });
     await ph.close();
   }
