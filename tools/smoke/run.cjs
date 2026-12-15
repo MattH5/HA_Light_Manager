@@ -19,6 +19,13 @@ const srv = http.createServer((q, r) => {
   if (!f || !fs.existsSync(f)) { r.statusCode = 404; return r.end(); }
   r.setHeader('Content-Type', f.endsWith('.js') ? 'text/javascript' : 'text/html'); r.end(fs.readFileSync(f));
 }).listen(8779, '127.0.0.1');
+// Show failures in the GitHub check summary even when runner output is unavailable.
+function annotate(message) {
+  if (process.env.GITHUB_ACTIONS !== 'true') return;
+  const line = String(message).split(/\r?\n/, 1)[0].slice(0, 800).replaceAll('%', '%25');
+  console.error(`::error file=tools/smoke/run.cjs::${line}`);
+}
+
 const P = (pg, fn, arg) => pg.evaluate(fn, arg);
 const panel = () => document.querySelector('light-manager-panel');
 (async () => {
@@ -259,7 +266,14 @@ const panel = () => document.querySelector('light-manager-panel');
         p.views.dashboard._g({ automatic: false, step: 2 }); p.hass = { ...p.hass, config: { ...p.hass.config, version: v } }; }],
       ['gen3', () => { const p = document.querySelector('light-manager-panel'); p.views.dashboard._g({ dest: 'new', step: 3 }); }],
     ];
-    for (const [name, fn] of steps) { await pg.evaluate(fn); await shot(name); }
+    for (const [name, fn] of steps) {
+      try {
+        await pg.evaluate(fn);
+        await shot(name);
+      } catch (error) {
+        throw new Error(`${theme} / ${name}: ${error.message}`, { cause: error });
+      }
+    }
     // a2: the editor's room picture moves at 10x (s5 random every 20 s -> a step in 2 s); scene tiles drift in ~5 s
     const lamps = () => pg.evaluate(() => { const p = document.querySelector('light-manager-panel'); const pic = p.renderRoot.querySelector('lm-scene-picture');
       return pic ? [...pic.shadowRoot.querySelectorAll('.lamp,.strip,.ceil')].map((e) => e.getAttribute('style')).join('|') : ''; });
@@ -660,6 +674,11 @@ print(json.dumps({f"d{i}": {"id": f"d{i}", "name": n, **s} for i, (n, s) in enum
     await pg.close();
   }
   await b.close(); srv.close();
+  errs.forEach(annotate);
   console.log(errs.length ? `ERRORS:\n${errs.join('\n')}` : `OK, screenshots in ${out}`);
   process.exit(errs.length ? 1 : 0);
-})();
+})().catch(error => {
+  annotate(error.message);
+  console.error(error);
+  process.exit(1);
+});
