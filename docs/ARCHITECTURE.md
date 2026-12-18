@@ -1,6 +1,6 @@
 # Light Manager architecture
 
-Last updated for 1.0.0 (unreleased), defaults v10.
+Last updated for 1.0.0 (unreleased), defaults v11.
 
 Start with the [contributor guide](../CONTRIBUTING.md) for installation and checks.
 Use this map to follow one change from the panel or a control to the lights and back.
@@ -194,7 +194,7 @@ and raw state out of diagnostics, including dictionary keys. See [SECURITY.md](.
 | `const.py` | Domain, URLs, `SIGNAL_UPDATED`, collections, action and control kinds, relay modes. | everyone |
 | `store.py` | `LightManagerStore`: two HA `Store`s. Config (key `light_manager`): `data` (scenes, rooms, schedules, bindings, by id) and `meta` (settings, migration markers); saved with `async_save` / `async_delay_save`. Runtime (key `light_manager.runtime`): `cache` (below); saved with `async_delay_save_cache` / `async_save_cache`, so room state churn never rewrites the config. Loads both, moves runtime keys out of an older single-file store once (runtime file written first), seeds a fresh install, runs `migrations.migrate_config`; `async_upsert` / `async_delete`, `plan_or_default` (a room runs a plan or a default scene), `valid_id`. | migrations |
 | `migrations.py` | The one migration path. `migrate_item(collection, item)` (item shapes: Breathe option, Flicker over Breathe, room favourites, day/night brightness, dropped keys) runs on every item at store load and import and on each saved item; `migrate_config(data, markers)` adds whole-config fixes and, for the store, the one-off steps and default upgrades. Default bookkeeping: `carry_bookkeeping` (save), `mark_defaults` (stores and imports without it), `upgrade_defaults`, fingerprints of earlier default looks (`LEGACY_SCENES` / `LEGACY_PLANS`). | defaults |
-| `defaults.py` | The 27 default scenes and 7 plans (`DEFAULTS_VERSION` 10), the bookkeeping helpers (`mark`, `find_default`, `_look`), adding missing defaults, restore defaults, default favourites, and the per-item transforms `migrate_breathe`, `flicker_or_breathe`, `migrate_room_brightness`. | - |
+| `defaults.py` | The 27 default scenes and 7 plans (`DEFAULTS_VERSION` 11), the bookkeeping helpers (`mark`, `find_default`, `_look`), adding missing defaults, restore defaults, default favourites, and the per-item transforms `migrate_breathe`, `flicker_or_breathe`, `migrate_room_brightness`. | - |
 | `engine.py` | `LightManagerEngine`: lifecycle (`async_start`, `async_stop`, `async_reload`, `changing`), coalesced updates (`_notify` / `flush`, `memoized`), rooms and their lights (areas, exclusions, groups, relays, light-to-room index), roles and scene parts and the brightness pipeline (`light_role`, `part_role`, `level`, `light_level`, ...: thin wrappers that pass the room, the light's colour modes and the sun's elevation to `light_logic`), `async_apply_scene`, Hue/HA scenes (`async_apply_external`, look capture), holds and hand-back, `status()`. | store, defaults, mixins below, light_logic, sender, relays, buttons, external |
 | `engine_commands.py` | `RoomCommandsMixin` dispatches actions, orders grouped requests and checks which room commands still own their targets. `RoomCommand` captures the room ID, runtime instance and generation. | engine state, engine_shared, external |
 | `engine_snapshots.py` | `SnapshotsMixin` reserves previews by connection, stores independent bulk Undo revisions and serialises HA scene capture and restore. | room commands, HA scene services |
@@ -304,7 +304,7 @@ A saved plan or default scene takes priority. `default_favourites` seeds a room'
 Both saved and suggested favourites use `extra_favourite_ids` to match extra scenes to the original
 plan identity and the room's colour capabilities. The scheduled presets specify steady, tunable
 whites on both light roles because even a room with only colour bulbs may have every bulb set to
-accent. Defaults v10 express overnight levels through the choice of scene in each plan. The 10%
+accent. Each plan sets its overnight levels by choosing a scene. The 25%
 minimum for scheduled presets is tested before room adjustments and trims. The engine still permits
 lower user settings and manual mood scenes. `light_params` clamps a part's fallback white to a tunable lamp's limits when it cannot show RGB.
 

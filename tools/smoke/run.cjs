@@ -528,8 +528,19 @@ print(json.dumps(presets))`], { encoding: 'utf8' });
       scene('Night').main_colour = { brightness: 80 };
       if (view._starterPeriods().length) throw new Error('Unsafe colour main at night');
       delete scene('Night').main_colour;
-      scene('Night').accent.brightness = 2;
-      if (view._starterPeriods().length) throw new Error('Starter too dim for accent-only rooms');
+      for (const name of ['Bright', 'Evening', 'Night']) {
+        for (const part of [scene(name), scene(name).accent]) {
+          const original = part.brightness;
+          part.brightness = 24;
+          if (view._starterPeriods().length) throw new Error(name + ' too dim in starter');
+          part.brightness = 25;
+          if (!view._starterPeriods().length) throw new Error(name + ' rejected at the minimum');
+          part.brightness = original;
+        }
+      }
+      scene('Night').accent.brightness = 80;
+      if (view._starterPeriods().length) throw new Error('Starter too bright overnight');
+      scene('Night').accent.brightness = 32;
       delete scenes[scene('Night').id];
       if (view._starterPeriods().length) throw new Error('Unsafe starter substitution');
       Object.assign(C, before);

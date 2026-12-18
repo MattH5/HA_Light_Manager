@@ -27,7 +27,7 @@ without writing automations. Everything runs inside Home Assistant: no add-on, n
 
 ### Scenes
 - 27 scenes in five groups. Focus and Bright use steady white even in rooms with only colour bulbs.
-  Night light starts at 10% on both main and accent lights.
+  Every scene in a built-in daily plan starts at 25% or higher on both main and accent lights.
 - Listening slowly shifts between indigo and rose. Chill keeps warm light on faces while lamps change colour.
   Party changes faster on lamps than overhead. Movie night stays steady and Fireplace alone uses Flicker.
 - Upgrades refresh unedited defaults and preserve room favourites. New favourites suit each plan and its lights.

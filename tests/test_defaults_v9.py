@@ -46,8 +46,20 @@ def test_catalogue_and_effects():
             assert "kind" not in scene and "main_colour" not in scene
             for part in (scene, scene["accent"]):
                 assert part["type"] == "static" and part["color_mode"] == "color_temp"
-                assert part["brightness"] >= 10, (plan["name"], scene["name"])
+                assert part["brightness"] >= 25, (plan["name"], scene["name"])
                 assert not part.get("flicker") and not part.get("breathe")
+
+
+def test_bedtime_and_morning_have_distinct_steps_on_both_light_roles():
+    for role in ("main", "accent"):
+        def brightness(name):
+            scene = defaults.SCENES[name]
+            return (scene if role == "main" else scene["accent"])["brightness"]
+
+        evening = ["Relax", "Evening", "Cosy", "Night", "Night light"]
+        morning = ["Night light", "Night", "Wake up", "Morning", "Bright"]
+        assert all(brightness(a) > brightness(b) for a, b in zip(evening, evening[1:]))
+        assert all(brightness(a) < brightness(b) for a, b in zip(morning, morning[1:]))
 
 
 async def test_local_routines_and_sunset(hass):
@@ -93,9 +105,9 @@ async def test_overnight_switch_on_by_room(hass, layout):
         hass.states.async_set(entity, "off", bulbs[entity])
     room = await add(data, "rooms", {"name": "Test", "lights": lights})
     expected = {
-        "Bedroom": (10, 10), "Kids' room": (10, 10),
-        "Bathroom": (15, 18), "Living areas": (15, 18), "Everyday": (15, 18),
-        "Kitchen": (24, 32), "Study": (38, 40),
+        "Bedroom": (25, 25), "Kids' room": (25, 25),
+        "Bathroom": (30, 32), "Living areas": (30, 32), "Everyday": (30, 32),
+        "Kitchen": (35, 38), "Study": (42, 44),
     }
     plans = by_name(data.store.items("schedules"))
     assert plans.keys() == expected.keys()
@@ -125,8 +137,8 @@ async def test_task_and_night_light_on_mixed_bulbs(hass):
     scenes = by_name(data.store.items("scenes"))
     for name, level, kelvin, accent, warm in [
         ("Focus", 100, 5000, 90, 4800), ("Bright", 100, 4500, 95, 4500),
-        ("Wake up", 20, 2400, 20, 2200), ("Night", 15, 2200, 18, 2000),
-        ("Night light", 10, 2200, 10, 2000),
+        ("Wake up", 35, 2400, 35, 2200), ("Night", 30, 2200, 32, 2000),
+        ("Night light", 25, 2200, 25, 2000),
     ]:
         calls.clear()
         await data.engine.async_apply_scene(room["id"], scenes[name]["id"])
@@ -307,8 +319,25 @@ def test_v9_night_levels_and_room_assignments_upgrade_without_overwriting_edits(
     plans["Kitchen"]["periods"][-1]["time"] = "23:45"
     custom = copy.deepcopy(plans["Kitchen"])
     migrations.migrate_config(data, meta)
-    assert low["name"] == "Bedside" and low["favourite"] and low["brightness"] == low["accent"]["brightness"] == 10
+    assert low["name"] == "Bedside" and low["favourite"] and low["brightness"] == low["accent"]["brightness"] == 25
     assert plans["Study"]["rooms"] == ["study"]
     assert plans["Study"]["periods"][-1]["scene_id"] == scenes["Evening"]["id"]
     assert scenes["Night"]["brightness"] == 28 and plans["Kitchen"] == custom
     assert meta["defaults_version"] == defaults.DEFAULTS_VERSION
+
+
+def test_v10_upgrade_raises_unchanged_levels_and_respects_a_dimmer_user_scene():
+    data, meta = migrations.fresh_config()
+    meta["defaults_version"] = 10
+    scenes = by_name(data["scenes"])
+    for name, main, accent in [("Wake up", 20, 20), ("Evening", 38, 40), ("Cosy", 24, 32),
+                               ("Night", 15, 18), ("Night light", 10, 10)]:
+        scene = scenes[name]
+        defaults.mark(scene, name, 10)
+        scene["brightness"], scene["accent"]["brightness"] = main, accent
+    scenes["Night light"].update(edited=True, brightness=12)
+    migrations.migrate_config(data, meta)
+    for name in ("Wake up", "Evening", "Cosy", "Night"):
+        assert defaults.scene_look(scenes[name]) == defaults.scene_look(defaults.SCENES[name])
+    assert scenes["Night light"]["brightness"] == 12
+    assert scenes["Night light"]["accent"]["brightness"] == 10
