@@ -27,7 +27,7 @@ without writing automations. Everything runs inside Home Assistant: no add-on, n
 
 ### Scenes
 - 27 scenes in five groups. Focus and Bright use steady white even in rooms with only colour bulbs.
-  Night light starts at 2% on both main and accent lights.
+  Night light starts at 10% on both main and accent lights.
 - Listening slowly shifts between indigo and rose. Chill keeps warm light on faces while lamps change colour.
   Party changes faster on lamps than overhead. Movie night stays steady and Fireplace alone uses Flicker.
 - Upgrades refresh unedited defaults and preserve room favourites. New favourites suit each plan and its lights.
@@ -58,6 +58,8 @@ without writing automations. Everything runs inside Home Assistant: no add-on, n
 ### Daily plans
 - Seven plans cover Everyday, Living areas, Bedroom, Kitchen, Bathroom, Study and Kids' room.
   Setup suggests a plan by room name. Existing Kitchen & bathroom assignments stay together until changed.
+- Overnight, bedrooms use Night light, bathrooms and living areas use Night, the kitchen uses Cosy
+  and the study stays on Evening. These levels apply when the room is on.
 - A scene held until the next period follows its own room’s plan changes, even when other rooms change earlier.
 - Lights that are already on fade along when the plan moves on.
 - A room can run a **default scene** instead of a plan, including a Hue smart scene (listed first), which Hue changes

@@ -58,7 +58,7 @@ You can use the same **Reading** scene in the lounge and bedroom without setting
 
 Choose from [seven daily plans](docs/FEATURES.md#daily-plans) and adjust the times to suit you.
 
-The **Study** plan keeps your desk bright during work hours. At 2 am, the **Bathroom** plan starts dimmable lights at 2%.
+The **Study** plan keeps your desk bright during work hours. The **Bathroom** plan switches to a low, warm white overnight.
 
 </td>
 </tr>

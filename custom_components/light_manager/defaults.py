@@ -1,6 +1,6 @@
 """Default scenes and daily plans, and "Restore defaults".
 
-SCENES and PLANS are the current defaults (v9). Seeded copies carry bookkeeping (`default`, `default_version`,
+SCENES and PLANS are the current defaults (v10). Seeded copies carry bookkeeping (`default`, `default_version`,
 `edited`, below) so upgrades only touch the ones the user hasn't changed; the upgrade itself is in migrations.py.
 
 Scene model reminder: the top-level fields are the *main* part (white for these defaults); `accent`
@@ -16,7 +16,7 @@ import copy
 from typing import Any, Callable
 import uuid
 
-DEFAULTS_VERSION = 9
+DEFAULTS_VERSION = 10
 
 
 # Renamed defaults (old name -> new name).
@@ -73,7 +73,7 @@ PARTY = [(255, 35, 110), (60, 100, 255), (0, 220, 200), (255, 165, 30), (190, 45
 SCENES: dict[str, dict[str, Any]] = {
     # Colour-capable lights start out as accents, so these may be the only lights
     # in a room. Keep task whites useful on their own and both roles low at night.
-    "Wake up": _scene("Everyday", "mdi:weather-sunset-up", 18, 2400, 4, _white(2200, 16)),
+    "Wake up": _scene("Everyday", "mdi:weather-sunset-up", 20, 2400, 4, _white(2200, 20)),
     "Morning": _scene("Everyday", "mdi:coffee-outline", 60, 3300, 2, _white(3100, 55)),
     "Bright": _scene("Everyday", "mdi:white-balance-sunny", 100, 4500, 2, _white(4500, 95)),
     "Focus": _scene("Everyday", "mdi:target", 100, 5000, 2, _white(4800, 90)),
@@ -82,8 +82,8 @@ SCENES: dict[str, dict[str, Any]] = {
     "Relax": _scene("Everyday", "mdi:sofa", 52, 2700, 2, _white(2400, 48)),
     "Evening": _scene("Everyday", "mdi:weather-sunset", 38, 2500, 2, _white(2300, 40)),
     "Cosy": _scene("Everyday", "mdi:candle", 24, 2300, 3, _white(2100, 32)),
-    "Night": _scene("Everyday", "mdi:weather-night", 10, 2100, 3, _white(2000, 12)),
-    "Night light": _scene("Everyday", "mdi:lightbulb-night-outline", 2, 2000, 1, _white(2000, 2)),
+    "Night": _scene("Everyday", "mdi:weather-night", 15, 2200, 3, _white(2000, 18)),
+    "Night light": _scene("Everyday", "mdi:lightbulb-night-outline", 10, 2000, 1, _white(2000, 10)),
 
     # Unwind. Keep faces warm and steady for conversation. Listening is darker,
     # with a much slower drift overhead than on the lamps and strips.
@@ -145,6 +145,9 @@ SCENES: dict[str, dict[str, Any]] = {
 # Periods are (trigger, local time or None, offset minutes, scene name).
 # Follow the seasons in Everyday. Keep work hours, meal prep and bedtimes
 # predictable in the room plans even when sunset is very early or late.
+# The last period also sets the starting level when someone turns the room on
+# after midnight. Reserve Night light for sleeping rooms. A kitchen needs enough
+# light to find a glass, and someone at a desk may still be working.
 PLANS: dict[str, list[tuple[str, str | None, int, str]]] = {
     "Everyday": [
         ("time", "06:30", 0, "Morning"),
@@ -152,8 +155,8 @@ PLANS: dict[str, list[tuple[str, str | None, int, str]]] = {
         ("sunset", None, -30, "Golden hour"),
         ("sunset", None, 60, "Relax"),
         ("time", "22:30", 0, "Evening"),
-        ("time", "23:30", 0, "Night"),
-        ("time", "01:00", 0, "Night light"),
+        ("time", "23:30", 0, "Cosy"),
+        ("time", "01:00", 0, "Night"),
     ],
     "Living areas": [
         ("time", "07:00", 0, "Morning"),
@@ -162,7 +165,6 @@ PLANS: dict[str, list[tuple[str, str | None, int, str]]] = {
         ("time", "19:30", 0, "Relax"),
         ("time", "21:00", 0, "Cosy"),
         ("time", "23:30", 0, "Night"),
-        ("time", "01:00", 0, "Night light"),
     ],
     "Bedroom": [
         ("time", "06:30", 0, "Wake up"),
@@ -178,8 +180,8 @@ PLANS: dict[str, list[tuple[str, str | None, int, str]]] = {
         ("time", "07:00", 0, "Bright"),
         ("time", "19:30", 0, "Reading"),
         ("time", "21:30", 0, "Relax"),
-        ("time", "22:30", 0, "Night"),
-        ("time", "23:30", 0, "Night light"),
+        ("time", "22:30", 0, "Evening"),
+        ("time", "23:30", 0, "Cosy"),
     ],
     "Bathroom": [
         ("time", "05:45", 0, "Wake up"),
@@ -187,16 +189,15 @@ PLANS: dict[str, list[tuple[str, str | None, int, str]]] = {
         ("time", "07:00", 0, "Bright"),
         ("time", "19:30", 0, "Golden hour"),
         ("time", "21:00", 0, "Evening"),
-        ("time", "22:00", 0, "Night"),
-        ("time", "22:30", 0, "Night light"),
+        ("time", "22:00", 0, "Cosy"),
+        ("time", "22:30", 0, "Night"),
     ],
     "Study": [
         ("time", "07:00", 0, "Morning"),
         ("time", "08:00", 0, "Focus"),
         ("time", "18:00", 0, "Reading"),
         ("time", "21:30", 0, "Relax"),
-        ("time", "23:00", 0, "Night"),
-        ("time", "00:30", 0, "Night light"),
+        ("time", "23:00", 0, "Evening"),
     ],
     "Kids' room": [
         ("time", "06:45", 0, "Wake up"),
@@ -204,7 +205,8 @@ PLANS: dict[str, list[tuple[str, str | None, int, str]]] = {
         ("time", "09:00", 0, "Bright"),
         ("time", "17:30", 0, "Reading"),
         ("time", "19:00", 0, "Cosy"),
-        ("time", "20:00", 0, "Night light"),
+        ("time", "20:00", 0, "Night"),
+        ("time", "21:00", 0, "Night light"),
     ],
 }
 

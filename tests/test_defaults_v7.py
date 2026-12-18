@@ -35,7 +35,7 @@ async def test_v7_upgrades_only_untouched(hass: HomeAssistant, hass_storage):
     data = await setup(hass)
     got = {s["name"]: s for s in data.store.items("scenes").values()}
     assert got["Relax"]["brightness"] == 55  # edited: kept
-    assert got["Evening"]["brightness"] == 38 and got["Night"]["brightness"] == 10
+    assert got["Evening"]["brightness"] == 38 and got["Night"]["brightness"] == 15
     fire = got["Fireplace"]
     assert fire["accent"]["flicker"]["on"] and fire["white_only"] == {"mode": "off"} and fire["favourite"] is True
     assert got["Movie night"]["white_only"] == {"mode": "off"} and got["Movie night"]["id"] == by_name["Movie night"]

@@ -997,7 +997,7 @@ async def test_pre_v4_store_gets_missing_defaults(hass: HomeAssistant, hass_stor
     data = await setup(hass)
     scenes = {s["name"]: s for s in data.store.items("scenes").values()}
     assert scenes["Bright"]["id"] == "b" and scenes["Bright"]["color_temp_kelvin"] == 4500
-    assert scenes["Bright"]["accent"]["brightness"] == 95 and scenes["Bright"]["edited"] is False  # v3 -> v9
+    assert scenes["Bright"]["accent"]["brightness"] == 95 and scenes["Bright"]["edited"] is False  # upgraded from v3
     assert scenes["Relax"]["brightness"] == 70 and not scenes["Relax"].get("accent") and scenes["Relax"]["edited"] is True
     assert "default" not in scenes["Concentrate"]  # not recognised: left as the user's own scene
     assert {"Focus", "Movie night", "Chill", "Spa", "Dinner", "Sunrise", "Reading", "Halloween"} <= set(scenes)
@@ -1216,7 +1216,7 @@ async def test_d2_restore_defaults(hass: HomeAssistant, hass_ws_client):
     byid = data.store.data["scenes"]
     names = lambda ids: [byid[i]["name"] for i in ids]  # noqa: E731
     c = data.store.data["rooms"][colour_room["id"]]
-    assert names(c["favorites_order"]) == ["Morning", "Focus", "Reading", "Relax", "Night", "Night light", "Listening"]
+    assert names(c["favorites_order"]) == ["Morning", "Focus", "Reading", "Relax", "Evening", "Listening"]
     w = data.store.data["rooms"][white_room["id"]]
     assert names(w["favorites_add"])[:2] == ["Morning", "Bright"] and "Party" not in names(w["favorites_add"])
     assert not any(s.get("favourite") for s in byid.values())

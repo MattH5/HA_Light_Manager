@@ -503,7 +503,7 @@ print(json.dumps(presets))`], { encoding: 'utf8' });
     const rgb = (s) => { const m = s.match(/[\\d.]+/g).map(Number); if (s.startsWith('color(srgb')) return [m[0] * 255, m[1] * 255, m[2] * 255, m[3] ?? 1]; return [m[0], m[1], m[2], m[3] ?? 1]; };
     const ink = (el, bg) => { const c = rgb(getComputedStyle(el).color); let a = c[3]; for (let e = el; e && e.nodeType === 1; e = e.parentElement || e.getRootNode().host) a *= parseFloat(getComputedStyle(e).opacity); return mix(c, a, bg); };`;
   for (const theme of ['light', 'dark']) {
-    // u1: one room on Focus (5000K), one on Night (2100K): the row tint follows the scene colour, rooms that are on come
+    // u1: one room on Focus (5000K), one on Night (2200K): the row tint follows the scene colour, rooms that are on come
     // first, name and subtitle keep 4.5:1 on the tint and on the brightness fill; the room icon is filled, power solid
     const pg = await b.newPage({ viewport: { width: 390, height: 900 } });
     pg.on('pageerror', (e) => errs.push(`${theme} u: ${e.message}`));
@@ -524,11 +524,13 @@ print(json.dumps(presets))`], { encoding: 'utf8' });
       if (view._suggestedPlan({ id: 'Office' })?.default !== 'Everyday') throw new Error('Suggested a disabled plan');
       if (p.views.scenes._tileMeta(scene('Movie night')) !== '3000K · 16%') throw new Error('Movie night accent level');
       delete schedules[plan('Everyday').id];
-      if (view._starterPeriods()[2]?.scene_id !== scene('Night light').id) throw new Error('Starter night period');
-      scene('Night light').main_colour = { brightness: 80 };
+      if (view._starterPeriods()[2]?.scene_id !== scene('Night').id) throw new Error('Starter night period');
+      scene('Night').main_colour = { brightness: 80 };
       if (view._starterPeriods().length) throw new Error('Unsafe colour main at night');
-      delete scene('Night light').main_colour;
-      delete scenes[scene('Night light').id];
+      delete scene('Night').main_colour;
+      scene('Night').accent.brightness = 2;
+      if (view._starterPeriods().length) throw new Error('Starter too dim for accent-only rooms');
+      delete scenes[scene('Night').id];
       if (view._starterPeriods().length) throw new Error('Unsafe starter substitution');
       Object.assign(C, before);
     }, [builtIn, plans]);

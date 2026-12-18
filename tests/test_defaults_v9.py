@@ -46,6 +46,7 @@ def test_catalogue_and_effects():
             assert "kind" not in scene and "main_colour" not in scene
             for part in (scene, scene["accent"]):
                 assert part["type"] == "static" and part["color_mode"] == "color_temp"
+                assert part["brightness"] >= 10, (plan["name"], scene["name"])
                 assert not part.get("flicker") and not part.get("breathe")
 
 
@@ -58,15 +59,16 @@ async def test_local_routines_and_sunset(hass):
         period = data.engine.active_period(plans[name], start + timedelta(hours=hh, minutes=mm))
         return data.store.get("scenes", period["scene_id"])["name"]
 
-    for name in plans:
-        assert at(name, 2) == at(name, 5, 29) == "Night light", name
     assert at("Bathroom", 5, 45) == "Wake up"
     assert at("Bathroom", 6, 15) == "Morning"
     assert at("Bathroom", 7) == at("Bathroom", 19, 29) == "Bright"
-    assert at("Bathroom", 22, 30) == "Night light"
-    assert at("Kitchen", 19, 30) == "Reading" and at("Kitchen", 22, 30) == "Night"
+    assert at("Bathroom", 22) == "Cosy" and at("Bathroom", 22, 30) == "Night"
+    assert at("Kitchen", 19, 30) == "Reading" and at("Kitchen", 22, 30) == "Evening"
+    assert at("Kitchen", 23, 30) == "Cosy"
     assert at("Bedroom", 6, 30) == "Wake up" and at("Bedroom", 21, 45) == "Night"
-    assert at("Bedroom", 22, 30) == at("Kids' room", 20) == "Night light"
+    assert at("Bedroom", 22, 30) == at("Kids' room", 21) == "Night light"
+    assert at("Kids' room", 20) == "Night"
+    assert at("Study", 23) == at("Study", 0, 30) == "Evening"
     assert at("Study", 8) == at("Study", 17, 59) == "Focus"
     assert at("Study", 18) == "Reading" and at("Living areas", 21) == "Cosy"
 
@@ -77,7 +79,39 @@ async def test_local_routines_and_sunset(hass):
             assert at("Everyday", hour - 1, 30) == "Golden hour"
             assert at("Everyday", hour + 1) == "Relax"
             assert at("Everyday", 22, 30) == "Evening"
-            assert at("Everyday", 23, 30) == "Night"
+            assert at("Everyday", 23, 30) == "Cosy" and at("Everyday", 1) == "Night"
+
+
+@pytest.mark.parametrize("layout", ["main", "accent", "mixed"])
+async def test_overnight_switch_on_by_room(hass, layout):
+    """A colour bulb can be the only light in a room. Check the actual Auto command for each layout."""
+    data = await setup(hass)
+    calls = async_mock_service(hass, "light", "turn_on")
+    bulbs = {"light.main": {"supported_color_modes": ["color_temp"]}, "light.accent": COLOR}
+    lights = [entity for entity in bulbs if layout == "mixed" or entity == f"light.{layout}"]
+    for entity in lights:
+        hass.states.async_set(entity, "off", bulbs[entity])
+    room = await add(data, "rooms", {"name": "Test", "lights": lights})
+    expected = {
+        "Bedroom": (10, 10), "Kids' room": (10, 10),
+        "Bathroom": (15, 18), "Living areas": (15, 18), "Everyday": (15, 18),
+        "Kitchen": (24, 32), "Study": (38, 40),
+    }
+    plans = by_name(data.store.items("schedules"))
+    assert plans.keys() == expected.keys()
+    start = dt_util.start_of_local_day()
+    for name, (main, accent) in expected.items():
+        plans[name]["rooms"] = [room["id"]]
+        for when in (start + timedelta(hours=2), start + timedelta(hours=5, minutes=29)):
+            calls.clear()
+            with patch("custom_components.light_manager.engine_plans.dt_util.now", return_value=when):
+                await data.engine.async_run_action([room["id"]], {"type": "on"})
+            sent = by_light(calls)
+            assert set(sent) == set(lights)
+            for entity in lights:
+                assert sent[entity]["brightness_pct"] == (main if entity == "light.main" else accent), name
+                assert 2000 <= sent[entity]["color_temp_kelvin"] <= 2500
+        plans[name]["rooms"] = []
 
 
 async def test_task_and_night_light_on_mixed_bulbs(hass):
@@ -91,8 +125,8 @@ async def test_task_and_night_light_on_mixed_bulbs(hass):
     scenes = by_name(data.store.items("scenes"))
     for name, level, kelvin, accent, warm in [
         ("Focus", 100, 5000, 90, 4800), ("Bright", 100, 4500, 95, 4500),
-        ("Wake up", 18, 2400, 16, 2200), ("Night", 10, 2200, 12, 2000),
-        ("Night light", 2, 2200, 2, 2000),
+        ("Wake up", 20, 2400, 20, 2200), ("Night", 15, 2200, 18, 2000),
+        ("Night light", 10, 2200, 10, 2000),
     ]:
         calls.clear()
         await data.engine.async_apply_scene(room["id"], scenes[name]["id"])
@@ -225,13 +259,14 @@ def test_used_or_customised_shared_plan_is_never_reassigned(changes):
 def test_no_reseeding_deletions_no_custom_collisions_or_incomplete_plans():
     data, meta = older_config()
     scenes, plans = data["scenes"], data["schedules"]
-    del scenes[by_name(scenes)["Night light"]["id"]]
+    missing = by_name(scenes)["Morning"]["id"]
+    del scenes[missing]
     del plans[by_name(plans)["Study"]["id"]]
     scenes["mine"] = {"id": "mine", "name": "Listening", "brightness": 57}
-    scenes["bright"] = {"id": "bright", "name": "Night light", "brightness": 98}
+    scenes["bright"] = {"id": "bright", "name": "Morning", "brightness": 98}
     plans["mine"] = {"id": "mine", "name": "Bathroom", "periods": [], "rooms": []}
     bedroom = by_name(plans)["Bedroom"]
-    bedroom["periods"] = bedroom["periods"][:-1]
+    bedroom["periods"] = [period for period in bedroom["periods"] if period["scene_id"] != missing]
     before = copy.deepcopy(bedroom)
     migrations.migrate_config(data, meta)
     assert before == bedroom
@@ -252,3 +287,28 @@ def test_new_names_already_used_by_renamed_presets():
         assert by_name(data["scenes"])["Listening"]["default"] == "Chill"
         assert by_name(data["schedules"])["Kitchen"]["default"] == "Kitchen & bathroom"
         defaults.restore_all(data)
+
+
+def test_v9_night_levels_and_room_assignments_upgrade_without_overwriting_edits():
+    data, meta = migrations.fresh_config()
+    meta["defaults_version"] = 9
+    scenes, plans = by_name(data["scenes"]), by_name(data["schedules"])
+    for item in [*scenes.values(), *plans.values()]:
+        defaults.mark(item, item["name"], 9)
+    low = scenes["Night light"]
+    low.update(name="Bedside", brightness=2, favourite=True)
+    low["accent"]["brightness"] = 2
+    scenes["Night"].update(brightness=28, edited=True)
+    study = plans["Study"]
+    study["rooms"] = ["study"]
+    study["periods"][-1:] = defaults._periods(
+        [("time", "23:00", 0, "Night"), ("time", "00:30", 0, "Night light")], data["scenes"])
+    plans["Kitchen"].update(edited=True, rooms=["kitchen"])
+    plans["Kitchen"]["periods"][-1]["time"] = "23:45"
+    custom = copy.deepcopy(plans["Kitchen"])
+    migrations.migrate_config(data, meta)
+    assert low["name"] == "Bedside" and low["favourite"] and low["brightness"] == low["accent"]["brightness"] == 10
+    assert plans["Study"]["rooms"] == ["study"]
+    assert plans["Study"]["periods"][-1]["scene_id"] == scenes["Evening"]["id"]
+    assert scenes["Night"]["brightness"] == 28 and plans["Kitchen"] == custom
+    assert meta["defaults_version"] == defaults.DEFAULTS_VERSION

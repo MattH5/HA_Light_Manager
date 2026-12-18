@@ -69,19 +69,23 @@ A daily plan changes a room's scene at set times or relative to sunrise and suns
 before sunset. Several rooms can share one plan, and each plan shows its day as a coloured timeline. Lights that are
 on fade to the new scene. A room that is off stays off until you turn it on.
 
-| Plan | What to expect |
-| --- | --- |
-| **Everyday** | Morning at 6.30 am, then Bright. Golden hour starts half an hour before sunset and Relax an hour after it. |
-| **Living areas** | Bright during the day, warmer from 5.30 pm, then Relax and Cosy. Use Movie night when you want it. |
-| **Bedroom** | Wake up starts with a low, warm white at 6.30 am. Night starts at 9.45 pm and Night light at 10.30 pm. |
-| **Kitchen** | Bright from 7 am to 7.30 pm, then a warmer 80% white for clearing up. Night light starts at 11.30 pm. |
-| **Bathroom** | Night light from 10.30 pm until 5.45 am. Wake up and Morning ease into Bright at 7 am. |
-| **Study** | Focus from 8 am to 6 pm, then Reading for evening work and Relax at 9.30 pm. |
-| **Kids' room** | A gentle start at 6.45 am, Reading at 5.30 pm, Cosy at 7 pm and Night light at 8 pm. |
+The last two columns show what each plan requests if you switch the lights on in Auto at 2 am.
 
-At 2 am all seven plans use **Night light**. Its starting level is 2% on both main and accent lights.
-Room adjustments, individual trims and the bulb’s minimum output affect how dim it gets. A simple
-on/off bulb still comes on at full brightness. Leave it out of a room where that would disturb someone.
+| Plan | How the day winds down | Main | Accent |
+| --- | --- | ---: | ---: |
+| **Everyday** | Golden hour starts half an hour before sunset and Relax an hour after it. Cosy starts at 11.30 pm and Night at 1 am. | 15% | 18% |
+| **Living areas** | Bright during the day, warmer from 5.30 pm, then Relax and Cosy. Night starts at 11.30 pm. | 15% | 18% |
+| **Bedroom** | Wake up starts at 20% at 6.30 am. Night starts at 9.45 pm and Night light at 10.30 pm. | 10% | 10% |
+| **Kitchen** | Bright from 7 am to 7.30 pm, then a warmer 80% white for clearing up. Cosy starts at 11.30 pm. | 24% | 32% |
+| **Bathroom** | Night from 10.30 pm until 5.45 am. Wake up and Morning ease into Bright at 7 am. | 15% | 18% |
+| **Study** | Focus from 8 am to 6 pm, then Reading for evening work and Relax at 9.30 pm. Evening runs from 11 pm until morning. | 38% | 40% |
+| **Kids' room** | Reading at 5.30 pm, Cosy at 7 pm, Night at 8 pm and Night light at 9 pm. | 10% | 10% |
+
+For more light when preparing food or reading, choose **Bright** or **Reading** and tap **Auto** when you’re done.
+To adjust just one room, change its **Night** brightness adjustment. Editing a shared scene affects every room that uses it.
+
+These are starting levels. Bulb limits, room adjustments and individual trims affect the result.
+A simple on/off bulb still comes on at full brightness. Leave it out of a room where that would disturb someone.
 
 Times follow Home Assistant’s local clock. If sunset falls after 9.30 pm, **Everyday** can switch
 to Relax after the 10.30 pm Evening step and brighten the room again. Move Relax earlier or choose

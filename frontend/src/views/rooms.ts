@@ -591,10 +591,10 @@ export class RoomsView extends View {
   _starterPeriods(): Period[] {
     if (this.s.schedules.some((s) => s.default === "Everyday" || s.name.toLowerCase() === "everyday")) return [];
     const pick = (name: string) => this.s.scenes.find((s) => s.default === name && !s.edited);
-    const day = pick("Bright"), evening = pick("Evening"), night = pick("Night light");
+    const day = pick("Bright"), evening = pick("Evening"), night = pick("Night");
     if (!day || !evening || !night || [day, evening, night].some((s) => this.s._isColor(s) || hasMotion(s))) return [];
-    if (night.main_colour || night.white_only || (night.brightness ?? 100) > 10
-        || (night.accent && (night.accent.brightness ?? 100) > 10)) return [];
+    const overnight = [night.brightness, ...(night.accent ? [night.accent.brightness] : [])];
+    if (night.main_colour || night.white_only || !overnight.every((b) => b != null && b >= 10 && b <= 20)) return [];
     return [
       { id: "day", trigger: "time", time: "07:00", scene_id: day.id },
       { id: "evening", trigger: "sunset", offset: -30, scene_id: evening.id },
