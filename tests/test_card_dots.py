@@ -13,6 +13,6 @@ def test_shown_part_and_whites_for_every_default_scene():
         white = _is_white(part)
         coloured = (part.get("type") == "dynamic" and part.get("palette")) or (part.get("color_mode") == "rgb" and part.get("rgb_color"))
         assert white == (not coloured), name
-    assert _is_white(_shown_part(SCENES["Bright"])) and _shown_part(SCENES["Bright"])["color_temp_kelvin"] == 5000
+    assert _is_white(_shown_part(SCENES["Bright"])) and _shown_part(SCENES["Bright"])["color_temp_kelvin"] == 4500
     assert not _is_white(_shown_part(SCENES["Party"]))  # a colour scene: its accent palette
-    assert not _is_white(_shown_part(SCENES["Night light"]))  # colour main lights
+    assert _is_white(_shown_part(SCENES["Night light"]))

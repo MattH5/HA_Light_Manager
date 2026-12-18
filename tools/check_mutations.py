@@ -30,7 +30,7 @@ PROBES = {
     "keep-on": ("engine_controls", "self._later(3, restore)", "self._later(30, restore)", "relays"),
     "event-filter": ("engine_controls", "if event_types and", "if False and", "controls_ext"),
     "trigger-entity": ("buttons", 'if trigger.get("entity_id"):', "if False:", "buttons"),
-    "default-white": ("defaults", '100, 5000, 2, _one', '99, 5000, 2, _one', "defaults_v7"),
+    "default-white": ("defaults", '100, 5000, 2, _white', '99, 5000, 2, _white', "defaults_v9"),
     "white-dot": ("select", 'return {**scene, **scene["main_colour"]}', "return scene", "card_dots"),
     "button-scan": ("engine", "if scan != self._button_scan:", "if False:", "concurrency"),
     "trim": ("light_logic", "(base + adjust) * scale * trim", "(base + adjust) * scale", "daynight"),

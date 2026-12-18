@@ -140,6 +140,10 @@ function tileText(cols: number[][]): TileText {
 }
 
 const filled = (o?: Partial<Scene> | null) => !!o && Object.keys(o).length > 0;
+export const hasMotion = (s: Scene) => !!s.ext?.dynamic || [s, s.main_colour, s.accent].some(
+  (part) => part?.type === "dynamic" || part?.breathe?.on || part?.flicker?.on,
+);
+
 /** A scene with colour in it (colour main lights, or a colour/changing accent): offers the white-only choice. */
 export const hasColour = (s: Scene) => filled(s.main_colour) || (filled(s.accent) && (s.accent!.type === "dynamic" || s.accent!.color_mode === "rgb"));
 /** What white-only main lights get: "off", a level (dim) or undefined (same as the main lights). */

@@ -1,5 +1,8 @@
 /** Shapes of the config and status the backend sends (light_manager/subscribe) and of the items the panel edits. */
 export interface Scene {
+  /** Original name of a built-in preset, even if renamed. */
+  default?: string;
+  edited?: boolean;
   id: string;
   name: string;
   type?: "static" | "dynamic";
@@ -87,6 +90,8 @@ export interface Period {
 }
 
 export interface Schedule {
+  /** Original name of a built-in preset, even if renamed. */
+  default?: string;
   id: string;
   name: string;
   enabled?: boolean;

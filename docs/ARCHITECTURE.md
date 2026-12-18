@@ -1,6 +1,6 @@
 # Light Manager architecture
 
-Last updated for 1.0.0 (unreleased).
+Last updated for 1.0.0 (unreleased), defaults v9.
 
 Start with the [contributor guide](../CONTRIBUTING.md) for installation and checks.
 Use this map to follow one change from the panel or a control to the lights and back.
@@ -65,7 +65,7 @@ flowchart TB
   subgraph STORE["Storage"]
     store["store.py<br/>config store: data + meta (settings, markers)<br/>runtime store: cache (runtime, looks, undo, ...)"]
     mig["migrations.py<br/>migrate_item / migrate_config,<br/>default bookkeeping + upgrades"]
-    defaults["defaults.py<br/>default scenes, plans, restore"]
+    defaults["defaults.py<br/>scene and plan presets,<br/>room favourites, restore"]
   end
 
   subgraph ENG["Engine (runtime)"]
@@ -75,7 +75,7 @@ flowchart TB
     dyn["engine_dynamic.py<br/>colour / Breathe / Flicker clocks<br/>indexed Flicker targets"]
     ctl["engine_controls.py<br/>bindings, relay listeners<br/>motion and media ownership"]
     det["engine_detect.py<br/>outside-change detection"]
-    plans["engine_plans.py<br/>plan timer, twilight tick"]
+    plans["engine_plans.py<br/>shared timer for due plans,<br/>twilight tick"]
     shared["engine_shared.py<br/>constants, RoomRuntime"]
     logic["light_logic.py (pure)<br/>brightness pipeline, scene parts,<br/>command parameters"]
     sender["sender.py · Sender<br/>contexts, expectations,<br/>tracked per-network calls,<br/>throttle slots (only when strained)"]
@@ -113,6 +113,7 @@ flowchart TB
   ws -- "save / validate detached import<br/>before preview and replacement" --> mig
   ws -- "save recovery copy first<br/>Undo checks copy ID" --> store
   engine --> store
+  engine -- "room favourites" --> defaults
   engine --- commands
   engine --- snapshots
   commands --> shared
@@ -193,8 +194,8 @@ and raw state out of diagnostics, including dictionary keys. See [SECURITY.md](.
 | `const.py` | Domain, URLs, `SIGNAL_UPDATED`, collections, action and control kinds, relay modes. | everyone |
 | `store.py` | `LightManagerStore`: two HA `Store`s. Config (key `light_manager`): `data` (scenes, rooms, schedules, bindings, by id) and `meta` (settings, migration markers); saved with `async_save` / `async_delay_save`. Runtime (key `light_manager.runtime`): `cache` (below); saved with `async_delay_save_cache` / `async_save_cache`, so room state churn never rewrites the config. Loads both, moves runtime keys out of an older single-file store once (runtime file written first), seeds a fresh install, runs `migrations.migrate_config`; `async_upsert` / `async_delete`, `plan_or_default` (a room runs a plan or a default scene), `valid_id`. | migrations |
 | `migrations.py` | The one migration path. `migrate_item(collection, item)` (item shapes: Breathe option, Flicker over Breathe, room favourites, day/night brightness, dropped keys) runs on every item at store load and import and on each saved item; `migrate_config(data, markers)` adds whole-config fixes and, for the store, the one-off steps and default upgrades. Default bookkeeping: `carry_bookkeeping` (save), `mark_defaults` (stores and imports without it), `upgrade_defaults`, fingerprints of earlier default looks (`LEGACY_SCENES` / `LEGACY_PLANS`). | defaults |
-| `defaults.py` | The 26 default scenes and 6 plans (`DEFAULTS_VERSION` 8), the bookkeeping helpers (`mark`, `find_default`, `_look`), adding missing defaults, restore defaults, default favourites, and the per-item transforms `migrate_breathe`, `flicker_or_breathe`, `migrate_room_brightness`. | - |
-| `engine.py` | `LightManagerEngine`: lifecycle (`async_start`, `async_stop`, `async_reload`, `changing`), coalesced updates (`_notify` / `flush`, `memoized`), rooms and their lights (areas, exclusions, groups, relays, light-to-room index), roles and scene parts and the brightness pipeline (`light_role`, `part_role`, `level`, `light_level`, ...: thin wrappers that pass the room, the light's colour modes and the sun's elevation to `light_logic`), `async_apply_scene`, Hue/HA scenes (`async_apply_external`, look capture), holds and hand-back, `status()`. | store, mixins below, light_logic, sender, relays, buttons, external |
+| `defaults.py` | The 27 default scenes and 7 plans (`DEFAULTS_VERSION` 9), the bookkeeping helpers (`mark`, `find_default`, `_look`), adding missing defaults, restore defaults, default favourites, and the per-item transforms `migrate_breathe`, `flicker_or_breathe`, `migrate_room_brightness`. | - |
+| `engine.py` | `LightManagerEngine`: lifecycle (`async_start`, `async_stop`, `async_reload`, `changing`), coalesced updates (`_notify` / `flush`, `memoized`), rooms and their lights (areas, exclusions, groups, relays, light-to-room index), roles and scene parts and the brightness pipeline (`light_role`, `part_role`, `level`, `light_level`, ...: thin wrappers that pass the room, the light's colour modes and the sun's elevation to `light_logic`), `async_apply_scene`, Hue/HA scenes (`async_apply_external`, look capture), holds and hand-back, `status()`. | store, defaults, mixins below, light_logic, sender, relays, buttons, external |
 | `engine_commands.py` | `RoomCommandsMixin` dispatches actions, orders grouped requests and checks which room commands still own their targets. `RoomCommand` captures the room ID, runtime instance and generation. | engine state, engine_shared, external |
 | `engine_snapshots.py` | `SnapshotsMixin` reserves previews by connection, stores independent bulk Undo revisions and serialises HA scene capture and restore. | room commands, HA scene services |
 | `engine_dynamic.py` | `DynamicScenesMixin`: colour steps, Breathe and Flicker clocks per room, "take turns" staggering, native candle/fire effects. Every step goes out through `engine._send_dynamic` (kind colour / breathe / flicker). | engine state, sender |
@@ -290,10 +291,20 @@ runtime save. These are two separate store writes. This slot is independent of l
 
 **Store load** (`store.async_load`): load both stores (fresh install: `migrations.fresh_config()`); move runtime keys
 found in the config `meta` to the runtime store, writing it before the config (a copy already there wins, so a move
-cut short is finished next time); `migrate_config(data, meta)`: every item, dangling favourites dropped, then for
-stores below defaults v4 the missing defaults, the bookkeeping once (`default_flags`; deep compare with the current
-defaults, fingerprints for earlier ones), `upgrade_defaults` when `defaults_version` is behind, the one-off
-`step_transition` copy; save the config.
+cut short is finished next time); `migrate_config(data, meta)`: every item, dangling favourites dropped, then identify defaults once
+(`default_flags`, current values and historical fingerprints). Stores below v4 get missing defaults.
+The v9 migration adds Listening and splits Kitchen and Bathroom. It reuses an unused, unchanged
+Kitchen & bathroom plan for Kitchen. Assigned, renamed, disabled and edited copies remain intact.
+New plans start unassigned. An existing name takes priority over a new preset. `upgrade_defaults`
+refreshes unedited copies and requires a complete set of scene references by default identity before
+replacing any periods. The one-off `step_transition` copy runs before saving the config.
+
+**Preset selection.** The room setup guide in `rooms.ts` suggests an enabled plan by room name.
+A saved plan or default scene takes priority. `default_favourites` seeds a room's plan scenes once.
+Both saved and suggested favourites use `extra_favourite_ids` to match extra scenes to the original
+plan identity and the room's colour capabilities. The scheduled presets specify steady, tunable
+whites on both light roles because even a room with only colour bulbs may have every bulb set to
+accent. `light_params` clamps a part's fallback white to a tunable lamp's limits when it cannot show RGB.
 
 **Reload** (`async_reload`, under `_reload_lock`): seed favourites, tear down listeners, sync `runtime` with the rooms,
 recompute room lights and the light-to-room index, prune caches, attach one state listener for all managed lights,
@@ -349,8 +360,10 @@ A Flicker tick checks the indexed room membership, current part and live state o
 An eligible bulb proves the room is on. A skipped bulb can still require a room check before retrying.
 The sender discovers groups lazily, once per send and only for a batch of at least two targets.
 
-**Plans** (`engine_plans`): one timer for the earliest next period start; `_on_boundary` applies the period's scene to
-rooms that are on, on Auto and not just undone, then re-arms. **Twilight tick**: every 60 s while the sun is between
+**Plans.** `engine_plans` keeps one timer and the next start for each enabled plan. On a callback it
+selects all due plans, including ties, then rearms the timer before waiting for light commands.
+Only the room's own active plan can release an until-next-period hold. Rooms that are off or
+being restored receive no scene command. **Twilight tick**: every 60 s while the sun is between
 +1 and -7 degrees, each room on a static scene gets brightness-only sends at the blended day/night level (staggered,
 55 s fade), skipping rooms set by hand, fading, near a plan change, on a Hue/HA scene or previewing.
 
@@ -498,6 +511,8 @@ select entities each time the dashboard loads.
   specs the fingerprints come from), `test_network_health.py` (stats, states, throttle and recovery with fake time,
   slots, re-checks, flags, Repairs, and one engine run from healthy to throttled to recovered with late reports and
   "bridge busy" / Zigbee delivery errors), feature tests per area, `test_review_fixes.py`, `test_concurrency.py` and `test_ordering.py` (races and leaks).
+  `test_defaults_v9.py` checks local and sunset routines, mixed bulb commands, room favourites,
+  effects and migration collisions. The panel smoke checks use the same presets for setup suggestions.
   `test_light_groups.py` covers native On and Off, fallback batches, room discovery and Hue zone safety.
   `test_room_commands.py` covers relay cancellation, a reused room ID, partial group reports, preview retries
   and an Off while restoring a pair of dynamic scenes.

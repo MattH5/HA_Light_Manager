@@ -34,4 +34,4 @@ async def test_unload_and_set_up_again(hass, hass_ws_client):
     client = await hass_ws_client(hass)
     await client.send_json({"id": 1, "type": f"{DOMAIN}/config"})
     reply = await client.receive_json()
-    assert reply["success"] and len(reply["result"]["scenes"]) == 26
+    assert reply["success"] and len(reply["result"]["scenes"]) == 27

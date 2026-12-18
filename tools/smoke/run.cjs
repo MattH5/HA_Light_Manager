@@ -490,9 +490,11 @@ const panel = () => document.querySelector('light-manager-panel');
   }
   // Built-in scenes straight from defaults.py, with ids, as the panel gets them.
   const py = require('child_process').spawnSync(process.env.LM_PYTHON || 'python3', ['-c', `import sys, json; sys.path.insert(0, ${JSON.stringify(path.join(here, '../../custom_components/light_manager'))}); import defaults
-print(json.dumps({f"d{i}": {"id": f"d{i}", "name": n, **s} for i, (n, s) in enumerate(defaults.SCENES.items())}))`], { encoding: 'utf8' });
+presets = {"scenes": {}, "schedules": {}}
+defaults.add_missing(presets)
+print(json.dumps(presets))`], { encoding: 'utf8' });
   if (py.status !== 0) errs.push(`built-in scenes: ${py.stderr}`);
-  const builtIn = py.status === 0 ? JSON.parse(py.stdout) : {};
+  const { scenes: builtIn, schedules: plans } = JSON.parse(py.stdout || '{}');
   // independent contrast maths (not the bundles' own)
   const U = `const lin = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
     const lum = (c) => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
@@ -501,16 +503,40 @@ print(json.dumps({f"d{i}": {"id": f"d{i}", "name": n, **s} for i, (n, s) in enum
     const rgb = (s) => { const m = s.match(/[\\d.]+/g).map(Number); if (s.startsWith('color(srgb')) return [m[0] * 255, m[1] * 255, m[2] * 255, m[3] ?? 1]; return [m[0], m[1], m[2], m[3] ?? 1]; };
     const ink = (el, bg) => { const c = rgb(getComputedStyle(el).color); let a = c[3]; for (let e = el; e && e.nodeType === 1; e = e.parentElement || e.getRootNode().host) a *= parseFloat(getComputedStyle(e).opacity); return mix(c, a, bg); };`;
   for (const theme of ['light', 'dark']) {
-    // u1: one room on Bright (5000K), one on Night (2200K): the row tint follows the scene colour, rooms that are on come
+    // u1: one room on Focus (5000K), one on Night (2100K): the row tint follows the scene colour, rooms that are on come
     // first, name and subtitle keep 4.5:1 on the tint and on the brightness fill; the room icon is filled, power solid
     const pg = await b.newPage({ viewport: { width: 390, height: 900 } });
     pg.on('pageerror', (e) => errs.push(`${theme} u: ${e.message}`));
     await pg.goto(`http://127.0.0.1:8779/?${theme}`); await pg.waitForTimeout(400);
+    // Setup suggestions use the real plan identities, including renamed and disabled copies.
+    await pg.evaluate(([scenes, schedules]) => {
+      const p = document.querySelector('light-manager-panel'), C = p.store._config, view = p.views.rooms;
+      const before = { scenes: C.scenes, schedules: C.schedules };
+      Object.assign(C, { scenes, schedules });
+      const plan = (name) => Object.values(schedules).find((s) => s.default === name);
+      const scene = (name) => Object.values(scenes).find((s) => s.default === name);
+      plan('Study').name = 'Concentrate';
+      for (const [room, expected] of Object.entries({ 'Home office': 'Study', 'Guest bathroom': 'Bathroom', 'En suite': 'Bathroom',
+        'Main bedroom': 'Bedroom', "Kids’ bedroom": "Kids' room", Kitchen: 'Kitchen', Lounge: 'Living areas', Hall: 'Everyday' })) {
+        if (view._suggestedPlan({ id: room })?.default !== expected) throw new Error('Wrong suggestion for ' + room);
+      }
+      plan('Study').enabled = false;
+      if (view._suggestedPlan({ id: 'Office' })?.default !== 'Everyday') throw new Error('Suggested a disabled plan');
+      if (p.views.scenes._tileMeta(scene('Movie night')) !== '3000K · 16%') throw new Error('Movie night accent level');
+      delete schedules[plan('Everyday').id];
+      if (view._starterPeriods()[2]?.scene_id !== scene('Night light').id) throw new Error('Starter night period');
+      scene('Night light').main_colour = { brightness: 80 };
+      if (view._starterPeriods().length) throw new Error('Unsafe colour main at night');
+      delete scene('Night light').main_colour;
+      delete scenes[scene('Night light').id];
+      if (view._starterPeriods().length) throw new Error('Unsafe starter substitution');
+      Object.assign(C, before);
+    }, [builtIn, plans]);
     const u1 = await pg.evaluate(async ([U, builtIn]) => { eval(U.replace(/^const /, 'var ').replace(/\n\s*const /g, '\nvar '));
       const p = document.querySelector('light-manager-panel'); const C = p.store._config;
-      const bright = Object.values(builtIn).find((x) => x.name === 'Bright'), night = Object.values(builtIn).find((x) => x.name === 'Night');
-      C.scenes = { ...C.scenes, [bright.id]: bright, [night.id]: night };
-      Object.assign(C.status.rooms.r1, { on: false, current_scene_id: bright.id, override_scene_id: bright.id, external: [] });
+      const focus = Object.values(builtIn).find((x) => x.name === 'Focus'), night = Object.values(builtIn).find((x) => x.name === 'Night');
+      C.scenes = { ...C.scenes, [focus.id]: focus, [night.id]: night };
+      Object.assign(C.status.rooms.r1, { on: false, current_scene_id: focus.id, override_scene_id: focus.id, external: [] });
       Object.assign(C.status.rooms.r2, { on: true, current_scene_id: night.id });
       p.store._config = { ...C }; await p.updateComplete;
       const R = p.renderRoot, out = {};

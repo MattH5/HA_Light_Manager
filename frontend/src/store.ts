@@ -503,8 +503,6 @@ export class PanelStore implements ReactiveController {
     return (this.hass.states[e]?.attributes?.supported_color_modes || []).some((m: string) => ["hs", "xy", "rgb", "rgbw", "rgbww"].includes(m));
   }
 
-  _sceneByName(name: string) { return this.scenes.find((s) => s.name.toLowerCase() === name.toLowerCase()); }
-
   /** Starred Hue/HA scenes that every one of these rooms can show: Hue smart scenes first, then Hue, then HA. */
   _extForRooms(roomIds: string[]): ExternalScene[] {
     if (!roomIds.length || !this._config) return [];

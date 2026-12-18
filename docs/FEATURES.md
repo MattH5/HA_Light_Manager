@@ -26,9 +26,21 @@ over the same lights.
 
 ## Scenes
 
-Scenes are lighting styles you can use in any room, from everyday whites to colour scenes like Aurora or Movie night.
-Each tile shows the scene's colours and brightness, and the colour tiles drift slowly so you can see how they move.
-Star a scene to make it a favourite in every room, or only in the rooms you pick.
+Start with **Bright** for cooking, **Focus** at your desk or **Reading** for a warmer white.
+Star the scenes you use most in each room. The daily plans use steady whites throughout the day.
+For something different, try one of these scenes yourself or link it to a control.
+
+| Scene | What the lights do |
+| --- | --- |
+| **Movie night** | White ceiling lights switch off. Colour ceiling lights stay low at 6% and lamps hold a steady warm white at 16%. Try **Relax** on pause. |
+| **Listening** | The lamps fade from indigo through violet to rose. They take turns every 30 seconds, with a much slower shift overhead. |
+| **Chill** | A steady 26% warm white keeps faces visible. The lamps drift through amber and peach at 54%, changing once a minute. |
+| **Dinner** | A steady, warm white over the table with slightly brighter lamps. This also works in a white-only room. |
+| **Party** | The lamps take turns changing colour every 1.5 seconds. Colour ceiling lights change every 4.5 seconds. Brightness stays steady. |
+
+Listening and Party run on timers. They don’t follow the beat of the music.
+If all your colour bulbs are in the ceiling, set their role to **Main** for the softer overhead settings.
+Colour bulbs start as **Accent**, which suits lamps and strips.
 
 ![Scenes page](images/scenes-phone.png)
 
@@ -56,6 +68,24 @@ can trigger seizures in people with photosensitive epilepsy.
 A daily plan changes a room's scene at set times or relative to sunrise and sunset, such as Golden hour 30 minutes
 before sunset. Several rooms can share one plan, and each plan shows its day as a coloured timeline. Lights that are
 on fade to the new scene. A room that is off stays off until you turn it on.
+
+| Plan | What to expect |
+| --- | --- |
+| **Everyday** | Morning at 6.30 am, then Bright. Golden hour starts half an hour before sunset and Relax an hour after it. |
+| **Living areas** | Bright during the day, warmer from 5.30 pm, then Relax and Cosy. Use Movie night when you want it. |
+| **Bedroom** | Wake up starts with a low, warm white at 6.30 am. Night starts at 9.45 pm and Night light at 10.30 pm. |
+| **Kitchen** | Bright from 7 am to 7.30 pm, then a warmer 80% white for clearing up. Night light starts at 11.30 pm. |
+| **Bathroom** | Night light from 10.30 pm until 5.45 am. Wake up and Morning ease into Bright at 7 am. |
+| **Study** | Focus from 8 am to 6 pm, then Reading for evening work and Relax at 9.30 pm. |
+| **Kids' room** | A gentle start at 6.45 am, Reading at 5.30 pm, Cosy at 7 pm and Night light at 8 pm. |
+
+At 2 am all seven plans use **Night light**. Its starting level is 2% on both main and accent lights.
+Room adjustments, individual trims and the bulb’s minimum output affect how dim it gets. A simple
+on/off bulb still comes on at full brightness. Leave it out of a room where that would disturb someone.
+
+Times follow Home Assistant’s local clock. If sunset falls after 9.30 pm, **Everyday** can switch
+to Relax after the 10.30 pm Evening step and brighten the room again. Move Relax earlier or choose
+one of the other six plans, which use fixed times.
 
 ![Daily plans](images/plans-phone.png)
 

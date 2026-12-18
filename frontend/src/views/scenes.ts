@@ -233,9 +233,9 @@ export class ScenesView extends View {
       : [s.ext.smart ? "Smart" : s.ext.dynamic ? "Dynamic" : "Scene", s.ext.zone ? "Zone" : ""].filter(Boolean).join(" · "); // the badge says Hue or HA
     const d = s.kind === "colour" && s.accent ? ({ ...s, ...s.accent } as Scene) : s;
     if (d.type === "dynamic") return `${EFFECT_NAME[d.effect || "rotate"] || humanize(d.effect || "rotate")} every ${d.interval ?? 20}s`;
-    if (s.color_mode === "color_temp") return `${s.color_temp_kelvin}K · ${s.brightness}%`;
-    if (s.color_mode === "rgb") return `${rgbToHex(s.rgb_color).toUpperCase()} · ${s.brightness}%`;
-    return `${s.brightness}%`;
+    if (d.color_mode === "color_temp") return `${d.color_temp_kelvin}K · ${d.brightness}%`;
+    if (d.color_mode === "rgb") return `${rgbToHex(d.rgb_color).toUpperCase()} · ${d.brightness}%`;
+    return `${d.brightness}%`;
   }
 
   /** Rooms that use a scene: in their plan or as a favourite. */
@@ -497,7 +497,9 @@ export class ScenesView extends View {
             aria-label="Colour ${rgbToHex(part.rgb_color).toUpperCase()}. Tap to change" @click=${() => this.v.colour._openColour(part, pp, sub)}></button></div>
           <div class="muted small">Tap the colour to change it.</div>` : nothing}
         ${dyn ? html`${this._swatches(part, pp, sub)}${this._pattern(part, pp)}${this._speedChips(`${key}`, part, pp)}
-          ${key !== "main_colour" ? this._warmth(`${key}.k`, "White-only lights", part.color_temp_kelvin || 2700, (k) => pp({ color_temp_kelvin: k })) : nothing}` : nothing}
+        ` : nothing}
+        ${!colourOnly && (dyn || (part.color_mode === "rgb" && part.color_temp_kelvin))
+          ? this._warmth(`${key}.k`, "White-only lights", part.color_temp_kelvin || 2700, (k) => pp({ color_temp_kelvin: k })) : nothing}
         ${key === "main" && !briOnly && hasColour(s) ? this._whiteOnlyRow(s) : nothing}
         ${briOnly ? nothing : html`${this._breathe(key, part, pp)}${this._flicker(key, part, pp)}`}
         ${dyn || part.breathe?.on ? html`<div class="lbl">Across the lights</div>

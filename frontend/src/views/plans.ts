@@ -4,7 +4,7 @@
 
 import { html, nothing } from "lit";
 import type { Period, Scene, Schedule } from "../types";
-import { uid, sceneTint, sceneGradient, humanize, fmtTime } from "../util";
+import { uid, hasMotion, sceneTint, sceneGradient, humanize, fmtTime } from "../util";
 import { reactive } from "../store";
 import { View } from "./view";
 
@@ -176,7 +176,7 @@ export class PlansView extends View {
         ${pts.map(({ p, i, m }) => { const sc = this.s.scene(p.scene_id); const dup = this._sameTime(s, m, i); return html`<button class="period" @click=${() => this._openPeriod(i)}>
           <span class="orb big" style="--sc:${sceneTint(sc)}"></span>
           <span class="txt"><span class="when">${this._whenText(p)}${p.trigger !== "time" && m !== null ? html`<small>≈ ${this._clock(m)} today</small>` : nothing}${i === cur && !off ? html`<span class="nowtag">Now</span>` : nothing}</span>
-            <span class="scn"><b>${sc?.name || "Pick a scene"}</b>${sc ? ` · ${sc.type === "dynamic" || sc.kind === "colour" ? "Dynamic" : sc.color_mode === "color_temp" ? `${sc.color_temp_kelvin}K` : sc.color_mode === "rgb" ? "Colour" : `${sc.brightness}%`}` : ""}</span>${dup.length ? html`<span class="dupwarn"><ha-icon icon="mdi:alert-outline"></ha-icon>${this._sameTimeText(dup)}</span>` : nothing}</span>
+            <span class="scn"><b>${sc?.name || "Pick a scene"}</b>${sc ? ` · ${hasMotion(sc) ? "Dynamic" : this.s._isColor(sc) ? "Colour" : sc.color_mode === "color_temp" ? `${sc.color_temp_kelvin}K` : `${sc.brightness}%`}` : ""}</span>${dup.length ? html`<span class="dupwarn"><ha-icon icon="mdi:alert-outline"></ha-icon>${this._sameTimeText(dup)}</span>` : nothing}</span>
           <ha-icon class="chev" icon="mdi:chevron-right"></ha-icon></button>`; })}
         <button class="period addrow" @click=${() => this._openPeriod(-1)}><ha-icon icon="mdi:plus"></ha-icon>Add period</button>
       </div>

@@ -1,4 +1,4 @@
-"""Defaults v7: values, invariants, and the upgrade of untouched scenes and plans only."""
+"""Historical defaults upgrades and the photosensitivity threshold."""
 
 import copy
 
@@ -13,44 +13,6 @@ from .test_engine import setup
 
 def _parts(spec):
     return [p for p in (spec, spec.get("accent"), spec.get("main_colour")) if isinstance(p, dict) and p]
-
-
-def test_defaults_values_and_invariants():
-    S = defaults.SCENES
-    assert len(S) == 26 and len(defaults.PLANS) == 6 and defaults.DEFAULTS_VERSION == 8
-    assert (S["Bright"]["brightness"], S["Bright"]["color_temp_kelvin"]) == (100, 5000)
-    # night ladder (white main %)
-    assert [S[n]["brightness"] for n in ("Golden hour", "Relax", "Evening", "Cosy", "Night", "Night light")] == [85, 70, 60, 50, 40, 10]
-    # mood scenes: accent leads (white main / colour main / accent)
-    lead = {n: (S[n]["brightness"], S[n]["main_colour"]["brightness"], S[n]["accent"]["brightness"])
-            for n in ("Fireplace", "Chill", "Romantic", "Party", "Movie night")}
-    assert lead == {"Fireplace": (10, 15, 65), "Chill": (12, 20, 60), "Romantic": (10, 15, 50), "Party": (15, 50, 100),
-                    "Movie night": (3, 15, 25)}
-    assert S["Dinner"]["brightness"] == 45
-    assert {n: S[n]["accent"]["interval"] for n in ("Party", "Fireplace", "Halloween", "Festive", "Gaming", "Aurora")} == \
-        {"Party": 1, "Fireplace": 1.5, "Halloween": 3, "Festive": 5, "Gaming": 8, "Aurora": 12}
-    # Movie night keeps its colours; white-only mains off there, in Fireplace and Aurora
-    assert S["Movie night"]["main_colour"]["rgb_color"] == [255, 80, 25]
-    assert S["Movie night"]["accent"]["palette"] == V6_SCENES["Movie night"]["accent"]["palette"]
-    assert {n for n, s in S.items() if (s.get("white_only") or {}).get("mode") == "off"} == {"Movie night", "Fireplace", "Aurora"}
-    assert not any((s.get("white_only") or {}).get("mode") == "dim" for s in S.values())  # v8: Dim was a no-op
-    # Flicker instead of Breathe in the candle and fire scenes
-    flick = {n for n, s in S.items() for p in _parts(s) if (p.get("flicker") or {}).get("on")}
-    assert flick == {"Fireplace", "Cosy", "Romantic", "Halloween"}
-    for s in S.values():
-        for p in _parts(s):
-            assert not ((p.get("flicker") or {}).get("on") and (p.get("breathe") or {}).get("on"))
-            if p.get("type") == "dynamic":
-                assert p["interval"] >= PHOTOSENSITIVE_STEP and p["step_transition"] <= p["interval"]
-
-
-def test_plans_night_levels():
-    S, P = defaults.SCENES, defaults.PLANS
-    assert [(t, S[n]["brightness"]) for _, t, _, n in P["Everyday"] if t and t >= "21:00"] == [("21:30", 60), ("23:00", 40)]
-    assert ("time", "01:00", 0, "Night light") in P["Everyday"] and ("sunset", None, 60, "Relax") in P["Everyday"]
-    assert ("time", "00:30", 0, "Night light") in P["Bedroom"]
-    assert not any(n == "Night light" for *_, n in P["Living areas"])  # living areas never drop to Night light
-    assert len(P["Everyday"]) == 7
 
 
 async def test_v7_upgrades_only_untouched(hass: HomeAssistant, hass_storage):
@@ -73,7 +35,7 @@ async def test_v7_upgrades_only_untouched(hass: HomeAssistant, hass_storage):
     data = await setup(hass)
     got = {s["name"]: s for s in data.store.items("scenes").values()}
     assert got["Relax"]["brightness"] == 55  # edited: kept
-    assert got["Evening"]["brightness"] == 60 and got["Night"]["brightness"] == 40
+    assert got["Evening"]["brightness"] == 38 and got["Night"]["brightness"] == 10
     fire = got["Fireplace"]
     assert fire["accent"]["flicker"]["on"] and fire["white_only"] == {"mode": "off"} and fire["favourite"] is True
     assert got["Movie night"]["white_only"] == {"mode": "off"} and got["Movie night"]["id"] == by_name["Movie night"]
@@ -82,7 +44,7 @@ async def test_v7_upgrades_only_untouched(hass: HomeAssistant, hass_storage):
     assert plan["Living areas"]["periods"][-1]["time"] == "23:45"  # edited plan kept
     assert data.store.meta["defaults_version"] == defaults.DEFAULTS_VERSION
     # bookkeeping: upgraded copies are marked current and unedited; edited ones say so
-    assert {k: got["Evening"][k] for k in defaults.BOOKKEEPING} == {"default": "Evening", "default_version": 8, "edited": False}
+    assert {k: got["Evening"][k] for k in defaults.BOOKKEEPING} == {"default": "Evening", "default_version": defaults.DEFAULTS_VERSION, "edited": False}
     assert got["Relax"]["default"] == "Relax" and got["Relax"]["edited"] is True
     assert plan["Everyday"]["edited"] is False and plan["Living areas"]["edited"] is True
 
@@ -105,7 +67,7 @@ async def test_v8_white_only_dim_back_to_same(hass: HomeAssistant, hass_storage)
         assert "white_only" not in got[name], name
     assert got["Party"]["favourite"] is True and got["Party"]["id"] == by["Party"]["id"]
     assert got["Movie night"]["white_only"] == {"mode": "off"}
-    assert data.store.meta["defaults_version"] == 8
+    assert data.store.meta["defaults_version"] == defaults.DEFAULTS_VERSION
 
 
 def test_no_default_changes_faster_than_three_times_a_second():

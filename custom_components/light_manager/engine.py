@@ -84,7 +84,7 @@ from .const import (
     DOMAIN,
     SIGNAL_UPDATED,
 )
-from .defaults import COLOUR_FAVOURITES
+from .defaults import extra_favourite_ids
 from .engine_commands import RoomCommandsMixin
 from .engine_controls import ControlsMixin
 from .engine_detect import OutsideChangesMixin
@@ -357,8 +357,8 @@ class LightManagerEngine(
             self._schedule_unsub = None
 
     def _seed_favourites(self) -> None:
-        """A set-up room with a plan but no favourites yet gets the default ones (its plan's scenes, plus the
-        colour favourites in colour rooms), once. Rooms that had favourites before keep theirs."""
+        """A set-up room with a plan but no favourites yet gets the default ones (its plan's scenes and
+        shortcuts suited to the room), once. Rooms that had favourites before keep theirs."""
         from .defaults import set_default_favourites  # noqa: PLC0415
 
         changed = False
@@ -792,9 +792,8 @@ class LightManagerEngine(
         sched = self.schedule_for_room(room_id)
         plan = list(dict.fromkeys(p["scene_id"] for p in (sched or {}).get("periods", []) if isinstance(p, dict) and p.get("scene_id") in avail))
         suggested = plan or avail[:3]
-        if self.room_color_capable(room_id):  # colour rooms also get the suggested colour scenes
-            names = {s["name"].lower(): s["id"] for s in scenes}
-            suggested += [names[n.lower()] for n in COLOUR_FAVOURITES if n.lower() in names and names[n.lower()] not in suggested]
+        extras = extra_favourite_ids(self.store.items("scenes"), sched, self.room_color_capable(room_id))
+        suggested.extend(sid for sid in extras if sid in avail and sid not in suggested)
         return suggested, True
 
     def favourite_scene_ids(self, room_id: str) -> list[str]:

@@ -162,34 +162,46 @@ class PlansMixin:
         return None
 
     @callback
-    def _schedule_next_boundary(self) -> None:
+    def _schedule_next_boundary(self, now: datetime | None = None) -> None:
         """Arm one timer for the earliest next period start across enabled plans (none once the engine stopped)."""
         if self._schedule_unsub:
             self._schedule_unsub()
             self._schedule_unsub = None
         if self._stopped:  # a plan change still running when the integration unloaded
             return
-        boundaries = []
-        for sched in self.store.items("schedules").values():
+        now = now or dt_util.now()
+        boundaries = {}
+        for sid, sched in self.store.items("schedules").items():
             try:  # one bad plan must not stop the others
-                if sched.get("enabled", True) and (b := self.next_boundary(sched)):
-                    boundaries.append(b)
+                if sched.get("enabled", True) and (b := self.next_boundary(sched, now)):
+                    boundaries[sid] = b
             except Exception:  # noqa: BLE001
                 _LOGGER.exception("Can't work out the next change of plan %s", sched.get("name"))
         if boundaries:
-            self._schedule_unsub = async_track_point_in_time(self.hass, self._on_boundary, min(boundaries))
+            first = min(boundaries.values())
 
-    async def _on_boundary(self, now: datetime) -> None:
+            async def on_change(now: datetime) -> None:
+                # Catch ties and late callbacks without ending a film in the lounge
+                # just because the bedroom changed period.
+                # HA can supply the scheduled timestamp even when the loop ran late.
+                cutoff = max(first, now, dt_util.now())
+                await self._on_boundary(cutoff, [sid for sid, when in boundaries.items() if when <= cutoff])
+
+            self._schedule_unsub = async_track_point_in_time(self.hass, on_change, first)
+
+    async def _on_boundary(self, now: datetime, due: list[str]) -> None:
         self._schedule_unsub = None
-        check = now + timedelta(seconds=1)
-        for sched in self.store.items("schedules").values():
-            if not sched.get("enabled", True):
+        # A nearby solar or fixed change may fall during a slow light command.
+        self._schedule_next_boundary(now)
+        for sid in due:
+            sched = self.store.get("schedules", sid)
+            if not sched or not sched.get("enabled", True):
                 continue
-            period = self.active_period(sched, check)
+            period = self.active_period(sched, now)
             if not period:
                 continue
             for room_id in sched.get("rooms", []):
-                if not self.room_enabled(room_id):
+                if not self.room_enabled(room_id) or self.schedule_for_room(room_id) is not sched:
                     continue
                 rt = self.runtime.setdefault(room_id, RoomRuntime())
                 if self._restoring_room(room_id):
@@ -206,5 +218,4 @@ class PlansMixin:
                     room_id, period["scene_id"], transition=float(sched.get("transition", 60)),
                     only_on=True, respect_external=True, reason=f"plan: {sched.get('name', 'schedule')}",
                 )
-        self._schedule_next_boundary()
         self._notify()

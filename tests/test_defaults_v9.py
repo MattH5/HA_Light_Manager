@@ -1,0 +1,254 @@
+"""Check the shipped presets through the same plan, role and service paths a room uses."""
+
+import copy
+from datetime import timedelta
+from unittest.mock import patch
+
+import pytest
+from pytest_homeassistant_custom_component.common import async_mock_service
+
+from homeassistant.util import dt as dt_util
+
+from custom_components.light_manager import defaults, migrations
+from custom_components.light_manager.websocket_api import validate_item
+
+from .test_engine import COLOR, DIM, add, by_light, setup
+
+
+def by_name(items):
+    return {item["name"]: item for item in items.values()}
+
+
+def test_catalogue_and_effects():
+    data, _ = migrations.fresh_config()
+    assert len(data["scenes"]) == 27 and len(data["schedules"]) == 7
+    for collection in ("scenes", "schedules"):
+        for item in data[collection].values():
+            validate_item(collection, item)
+    scenes = by_name(data["scenes"])
+    assert (scenes["Focus"]["brightness"], scenes["Focus"]["color_temp_kelvin"]) == (100, 5000)
+    flicker = set()
+    for name, scene in scenes.items():
+        for part in (scene, scene["accent"], scene.get("main_colour", {})):
+            if part.get("type") == "dynamic":
+                assert len(part["palette"]) >= 2 and 0 < part["step_transition"] <= part["interval"]
+            if part.get("flicker", {}).get("on"):
+                assert not part.get("breathe", {}).get("on")
+                flicker.add(name)
+    assert flicker == {"Fireplace"}
+    assert {n for n, s in scenes.items() if s.get("white_only")} == {"Movie night", "Aurora", "Fireplace"}
+    assert all(s.get("white_only", {}).get("mode") != "dim" for s in scenes.values())
+    for plan in data["schedules"].values():
+        assert len(plan["periods"]) == len(defaults.PLANS[plan["name"]])
+        assert not plan["rooms"]
+        for period in plan["periods"]:
+            scene = data["scenes"][period["scene_id"]]
+            assert "kind" not in scene and "main_colour" not in scene
+            for part in (scene, scene["accent"]):
+                assert part["type"] == "static" and part["color_mode"] == "color_temp"
+                assert not part.get("flicker") and not part.get("breathe")
+
+
+async def test_local_routines_and_sunset(hass):
+    data = await setup(hass)
+    plans = by_name(data.store.items("schedules"))
+    start = dt_util.start_of_local_day()
+
+    def at(name, hh, mm=0):
+        period = data.engine.active_period(plans[name], start + timedelta(hours=hh, minutes=mm))
+        return data.store.get("scenes", period["scene_id"])["name"]
+
+    for name in plans:
+        assert at(name, 2) == at(name, 5, 29) == "Night light", name
+    assert at("Bathroom", 5, 45) == "Wake up"
+    assert at("Bathroom", 6, 15) == "Morning"
+    assert at("Bathroom", 7) == at("Bathroom", 19, 29) == "Bright"
+    assert at("Bathroom", 22, 30) == "Night light"
+    assert at("Kitchen", 19, 30) == "Reading" and at("Kitchen", 22, 30) == "Night"
+    assert at("Bedroom", 6, 30) == "Wake up" and at("Bedroom", 21, 45) == "Night"
+    assert at("Bedroom", 22, 30) == at("Kids' room", 20) == "Night light"
+    assert at("Study", 8) == at("Study", 17, 59) == "Focus"
+    assert at("Study", 18) == "Reading" and at("Living areas", 21) == "Cosy"
+
+    for hour in (17, 20):
+        sunset = dt_util.as_utc(start + timedelta(hours=hour))
+        with patch("custom_components.light_manager.engine_plans.get_astral_event_date", return_value=sunset):
+            assert at("Everyday", hour - 1, 29) == "Bright"
+            assert at("Everyday", hour - 1, 30) == "Golden hour"
+            assert at("Everyday", hour + 1) == "Relax"
+            assert at("Everyday", 22, 30) == "Evening"
+            assert at("Everyday", 23, 30) == "Night"
+
+
+async def test_task_and_night_light_on_mixed_bulbs(hass):
+    data = await setup(hass)
+    calls = async_mock_service(hass, "light", "turn_on")
+    bulbs = {"light.white": {"supported_color_modes": ["color_temp"], "min_color_temp_kelvin": 2200},
+             "light.strip": COLOR, "light.rgb": {"supported_color_modes": ["rgb"]}, "light.dim": DIM}
+    for entity, attrs in bulbs.items():
+        hass.states.async_set(entity, "off", attrs)
+    room = await add(data, "rooms", {"name": "Study", "lights": list(bulbs)})
+    scenes = by_name(data.store.items("scenes"))
+    for name, level, kelvin, accent, warm in [
+        ("Focus", 100, 5000, 90, 4800), ("Bright", 100, 4500, 95, 4500),
+        ("Wake up", 18, 2400, 16, 2200), ("Night", 10, 2200, 12, 2000),
+        ("Night light", 2, 2200, 2, 2000),
+    ]:
+        calls.clear()
+        await data.engine.async_apply_scene(room["id"], scenes[name]["id"])
+        sent = by_light(calls)
+        assert sent["light.white"]["brightness_pct"] == sent["light.dim"]["brightness_pct"] == level
+        assert sent["light.white"]["color_temp_kelvin"] == kelvin
+        assert "color_temp_kelvin" not in sent["light.dim"]
+        for entity in ("light.strip", "light.rgb"):
+            assert sent[entity]["brightness_pct"] == accent
+            assert sent[entity]["color_temp_kelvin"] == warm and "rgb_color" not in sent[entity]
+
+
+async def test_entertaining_uses_lamps_before_overheads(hass):
+    data = await setup(hass)
+    on = async_mock_service(hass, "light", "turn_on")
+    off = async_mock_service(hass, "light", "turn_off")
+    bulbs = {"light.white": DIM, "light.overhead": COLOR, "light.strip": COLOR,
+             "light.lamp": {"supported_color_modes": ["color_temp"]}}
+    for entity, attrs in bulbs.items():
+        hass.states.async_set(entity, "on", attrs)
+    room = await add(data, "rooms", {"name": "Lounge", "lights": list(bulbs),
+                                     "roles": {"light.overhead": "main", "light.lamp": "accent"}})
+    scenes = by_name(data.store.items("scenes"))
+
+    async def apply(name):
+        on.clear()
+        off.clear()
+        await data.engine.async_apply_scene(room["id"], scenes[name]["id"])
+        return by_light(on)
+
+    movie = await apply("Movie night")
+    assert set(by_light(off)) == {"light.white"}
+    assert movie["light.strip"]["brightness_pct"] == 16 and movie["light.strip"]["color_temp_kelvin"] == 3000
+    assert movie["light.overhead"]["brightness_pct"] == 6 and not data.engine._dynamic_parts(scenes["Movie night"])
+    assert (await apply("Bedtime"))["light.lamp"]["color_temp_kelvin"] == 2000
+    for name, white, main, strip, interval, fade in [
+        ("Listening", 6, 12, 34, 30, 26), ("Chill", 26, 26, 54, 60, 52), ("Party", 12, 32, 82, 1.5, 1),
+    ]:
+        sent = await apply(name)
+        assert not off
+        assert [sent[f"light.{key}"]["brightness_pct"] for key in ("white", "overhead", "strip")] == [white, main, strip]
+        assert ("rgb_color" in sent["light.overhead"]) == (name != "Chill")
+        assert "rgb_color" in sent["light.strip"]
+        part = data.engine._dynamic_parts(scenes[name])["accent"]
+        assert (part["interval"], part["step_transition"], part["timing"]) == (interval, fade, "turns")
+        assert not part.get("breathe") and not part.get("flicker")
+    await apply("Dinner")
+    assert not data.engine._dynamic_parts(scenes["Dinner"])
+
+
+async def test_suggested_favourites_match_restore_and_follow_renames(hass):
+    data = await setup(hass)
+    config = data.store.data
+    for entity, attrs in (("light.colour", COLOR), ("light.white", DIM)):
+        hass.states.async_set(entity, "off", attrs)
+    for colour in (True, False):
+        entity = "light.colour" if colour else "light.white"
+        room = await add(data, "rooms", {"name": entity, "lights": [entity]})
+        rid = room["id"]
+        for plan in config["schedules"].values():
+            plan["rooms"] = [rid]
+            plan["name"] = "My plan"
+            ids = defaults.default_favourites(config, rid, colour)
+            assert data.engine.favourite_scene_ids(rid) == ids
+            names = [config["scenes"][sid]["name"] for sid in ids]
+            assert "Party" not in names and len(names) <= 10
+            if plan["default"] == "Bedroom":
+                assert ("Listening" in names) == colour
+            if plan["default"] in ("Kitchen", "Living areas"):
+                assert "Dinner" in names
+            plan["rooms"] = []
+
+
+# Actual v8 values, including the pre-bookkeeping fingerprint inputs.
+SHARED = [("time", "06:00", 0, "Morning"), ("time", "08:30", 0, "Bright"),
+          ("sunset", None, -30, "Golden hour"), ("time", "21:30", 0, "Relax"),
+          ("time", "23:30", 0, "Night"), ("time", "01:00", 0, "Night light")]
+
+
+def older_config():
+    data, meta = migrations.fresh_config()
+    scenes, plans = data["scenes"], data["schedules"]
+    for items, names in ((scenes, ["Listening"]), (plans, ["Kitchen", "Bathroom"])):
+        for name in names:
+            del items[by_name(items)[name]["id"]]
+    focus = by_name(scenes)["Focus"]
+    focus.update(color_temp_kelvin=6000, accent={"type": "static", "brightness": 35, "color_mode": "rgb",
+                                               "rgb_color": [90, 170, 255]})
+    plans["shared"] = {"id": "shared", "name": "Kitchen & bathroom", "rooms": [], "enabled": True,
+                       "periods": defaults._periods(SHARED, scenes), "transition": 60}
+    for item in [*scenes.values(), *plans.values()]:
+        defaults.mark(item, item["name"], 8)
+    meta["defaults_version"] = 8
+    return data, meta
+
+
+@pytest.mark.parametrize("marked", [True, False])
+def test_shared_plan_and_legacy_looks(marked):
+    data, meta = older_config()
+    if not marked:
+        meta.pop("default_flags")
+        for collection in ("scenes", "schedules"):
+            for item in data[collection].values():
+                for key in defaults.BOOKKEEPING:
+                    item.pop(key)
+    scenes = by_name(data["scenes"])
+    focus = scenes["Focus"]
+    focus.update(favourite=True, photo=2)
+    data["rooms"]["study"] = {"id": "study", "favorites_add": [focus["id"]]}
+    migrations.migrate_config(data, meta)
+    assert focus["accent"]["brightness"] == 90 and focus["favourite"] and focus["photo"] == 2
+    assert data["rooms"]["study"]["favorites_add"] == [focus["id"]]
+    assert data["schedules"]["shared"]["name"] == "Kitchen"
+    assert set(by_name(data["schedules"])) == set(defaults.PLANS)
+    before = copy.deepcopy(data)
+    migrations.migrate_config(data, meta)
+    assert data == before and "Listening" in by_name(data["scenes"])
+
+
+@pytest.mark.parametrize("changes", [{"rooms": ["k", "b"]}, {"enabled": False}, {"name": "Mine"}, {"edited": True}])
+def test_used_or_customised_shared_plan_is_never_reassigned(changes):
+    data, meta = older_config()
+    data["schedules"]["shared"].update(changes)
+    original = copy.deepcopy(data["schedules"]["shared"])
+    migrations.migrate_config(data, meta)
+    assert data["schedules"]["shared"] == original
+    assert all(not by_name(data["schedules"])[name]["rooms"] for name in ("Kitchen", "Bathroom"))
+
+
+def test_no_reseeding_deletions_no_custom_collisions_or_incomplete_plans():
+    data, meta = older_config()
+    scenes, plans = data["scenes"], data["schedules"]
+    del scenes[by_name(scenes)["Night light"]["id"]]
+    del plans[by_name(plans)["Study"]["id"]]
+    scenes["mine"] = {"id": "mine", "name": "Listening", "brightness": 57}
+    scenes["bright"] = {"id": "bright", "name": "Night light", "brightness": 98}
+    plans["mine"] = {"id": "mine", "name": "Bathroom", "periods": [], "rooms": []}
+    bedroom = by_name(plans)["Bedroom"]
+    bedroom["periods"] = bedroom["periods"][:-1]
+    before = copy.deepcopy(bedroom)
+    migrations.migrate_config(data, meta)
+    assert before == bedroom
+    assert "Kitchen" not in by_name(plans) and "Study" not in by_name(plans)
+    defaults.restore_all(data)
+    assert scenes["mine"]["brightness"] == 57 and plans["mine"]["periods"] == []
+    assert "default" not in scenes["bright"] and "default" not in scenes["mine"]
+
+
+def test_new_names_already_used_by_renamed_presets():
+    data, meta = older_config()
+    data["schedules"]["shared"]["name"] = "Kitchen"
+    by_name(data["scenes"])["Chill"]["name"] = "Listening"
+    migrations.migrate_config(data, meta)
+    for _ in range(2):
+        assert [s["name"] for s in data["scenes"].values()].count("Listening") == 1
+        assert [p["name"] for p in data["schedules"].values()].count("Kitchen") == 1
+        assert by_name(data["scenes"])["Listening"]["default"] == "Chill"
+        assert by_name(data["schedules"])["Kitchen"]["default"] == "Kitchen & bathroom"
+        defaults.restore_all(data)

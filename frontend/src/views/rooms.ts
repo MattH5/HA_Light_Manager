@@ -4,8 +4,8 @@
  */
 
 import { html, nothing } from "lit";
-import type { Binding, ExternalScene, Room, Scene, Schedule } from "../types";
-import { uid, clone, friendly, fmtTime, sceneTint, sceneGradient, sceneDot } from "../util";
+import type { Binding, ExternalScene, Period, Room, Scene, Schedule } from "../types";
+import { uid, clone, hasMotion, friendly, fmtTime, sceneTint, sceneGradient, sceneDot } from "../util";
 import { tintVars } from "../look";
 import { bindDrag } from "../drag";
 import { adjText } from "./room-editor";
@@ -345,7 +345,7 @@ export class RoomsView extends View {
         : def ? html`<div class="chips defscene"><button class="achip scenechip" style="--sc:${sceneTint(def)}" @click=${() => this.s._run([r.id], { type: "auto" })}><span class="orb"></span>${def.name}</button>
             <span class="muted small">${def.ext?.smart ? "A Hue smart scene: Hue changes it through the day." : "Shown whenever the room comes on in Auto."}</span></div>`
         : html`<div class="hint row"><span class="grow small">No daily plan: this room only changes when you or a switch tell it to.</span>
-            <button class="btn small primary" @click=${() => this._joinPlan(r.id, this._suggestedPlan(r)?.id)}>Use ${this._suggestedPlan(r)?.name || "Everyday"}</button></div>`}
+            ${this._suggestedPlan(r) || this._starterPeriods().length ? html`<button class="btn small primary" @click=${() => this._joinPlan(r.id, this._suggestedPlan(r)?.id)}>Use ${this._suggestedPlan(r)?.name || "Everyday"}</button>` : nothing}</div>`}
 
       <div class="sect"><span class="grow">Controls</span>
         <button class="add" @click=${() => this.v.controls._newBinding([r.id])}><ha-icon icon="mdi:plus"></ha-icon>Add</button></div>
@@ -549,20 +549,28 @@ export class RoomsView extends View {
   _planOptions(r: Room) {
     const others = this.s.schedules.filter((s) => s.enabled !== false);
     return html`
-      <button class="btn small primary" @click=${() => this._joinPlan(r.id, this._suggestedPlan(r)?.id)}><ha-icon icon="mdi:weather-sunset"></ha-icon>Use the ${this._suggestedPlan(r)?.name || "Everyday"} plan</button>
+      ${this._suggestedPlan(r) || this._starterPeriods().length ? html`<button class="btn small primary" @click=${() => this._joinPlan(r.id, this._suggestedPlan(r)?.id)}><ha-icon icon="mdi:weather-sunset"></ha-icon>Use the ${this._suggestedPlan(r)?.name || "Everyday"} plan</button>` : nothing}
       ${others.length ? html`<select @change=${(e: any) => { const s = this.s._config!.schedules[e.target.value]; if (s) this.v.plans._saveSchedule({ ...s, rooms: [...s.rooms, r.id] }); }}>
         <option value="">Join another plan…</option>${others.map((s) => html`<option value=${s.id}>${s.name}</option>`)}</select>` : nothing}`;
   }
 
-  /** The ready-made plan that best fits a room, by its name. */
+  /** Prefer the original preset identity. Imported plans may have only a name. */
+  _planFor(name: string): Schedule | undefined {
+    const plans = this.s.schedules.filter((s) => s.enabled !== false);
+    return plans.find((s) => s.default === name)
+      || plans.find((s) => !s.default && s.name.toLowerCase() === name.toLowerCase());
+  }
+
   _suggestedPlan(r: Room): Schedule | undefined {
     const n = this.s._roomName(r.id).toLowerCase();
-    const byName = (x: string) => this.s.schedules.find((s) => s.name.toLowerCase() === x);
-    const pick = /bed|nursery|guest/.test(n) ? "bedroom"
-      : /bath|ensuite|toilet|wc|powder|hall|stair|entry|landing|laundry|corridor|porch/.test(n) ? "hallway & bathroom"
-      : /study|office|desk|work/.test(n) ? "study & office"
-      : /lounge|living|family|dining|kitchen|media|tv|theatre|rumpus/.test(n) ? "living areas" : "everyday";
-    return byName(pick) || byName("everyday");
+    const pick = /bath|en[ -]?suite|toilet|\bwc\b|powder|shower/.test(n) ? "Bathroom"
+      : /kitchen|pantry/.test(n) ? "Kitchen"
+      : /study|office|desk|work/.test(n) ? "Study"
+      : /kid|child|nursery|playroom/.test(n) ? "Kids' room"
+      : /bed|guest/.test(n) ? "Bedroom"
+      : /lounge|living|family|dining|media|tv|theatre|rumpus/.test(n) ? "Living areas" : "Everyday";
+    const legacy = pick === "Bathroom" || pick === "Kitchen" ? "Kitchen & bathroom" : pick === "Study" ? "Study & office" : "";
+    return this._planFor(pick) || (legacy && this._planFor(legacy)) || this._planFor("Everyday");
   }
 
   /** Save a room straight away (room page), with Undo in the toast. */
@@ -579,19 +587,28 @@ export class RoomsView extends View {
     await this.v.plans._saveSchedule({ ...s, enabled: true, rooms: [...new Set([...s.rooms, roomId])] });
   }
 
-  /** Add a room to the "Everyday" plan, creating it from the starter scenes if needed. */
+  /** When Everyday was deleted, offer a simple replacement only with a complete set of steady scenes. */
+  _starterPeriods(): Period[] {
+    if (this.s.schedules.some((s) => s.default === "Everyday" || s.name.toLowerCase() === "everyday")) return [];
+    const pick = (name: string) => this.s.scenes.find((s) => s.default === name && !s.edited);
+    const day = pick("Bright"), evening = pick("Evening"), night = pick("Night light");
+    if (!day || !evening || !night || [day, evening, night].some((s) => this.s._isColor(s) || hasMotion(s))) return [];
+    if (night.main_colour || night.white_only || (night.brightness ?? 100) > 10
+        || (night.accent && (night.accent.brightness ?? 100) > 10)) return [];
+    return [
+      { id: "day", trigger: "time", time: "07:00", scene_id: day.id },
+      { id: "evening", trigger: "sunset", offset: -30, scene_id: evening.id },
+      { id: "night", trigger: "time", time: "22:30", scene_id: night.id },
+    ];
+  }
+
   async _addStarterPlan(roomId: string) {
-    const existing = this.s.schedules.find((s) => s.name.toLowerCase() === "everyday");
-    if (existing) return this.v.plans._saveSchedule({ ...existing, enabled: true, rooms: [...new Set([...existing.rooms, roomId])] });
-    const pick = (n: string, i: number) => (this.s._sceneByName(n) || this.s.scenes.filter((s) => s.type !== "dynamic")[i] || this.s.scenes[0])?.id || "";
+    const periods = this._starterPeriods();
+    if (!periods.length) return this.s._showToast("Choose a plan in the Plans tab");
     await this.v.plans._saveSchedule({
       id: "", name: "Everyday", enabled: true, rooms: [roomId], transition: 60,
-      periods: [
-        { id: uid(), trigger: "time", time: "07:00", scene_id: pick("Bright", 0) },
-        { id: uid(), trigger: "sunset", offset: -30, scene_id: pick("Evening", 2) },
-        { id: uid(), trigger: "time", time: "22:30", scene_id: pick("Night", 3) },
-      ],
-    } as any);
+      periods: periods.map((p) => ({ ...p, id: uid() })),
+    });
   }
 
   /** Buttons, motion/door sensors and media players in the room's area that aren't linked yet. */
@@ -633,7 +650,7 @@ export class RoomsView extends View {
   _startGuide(r: Room) {
     // what the room has now (its plan or default scene); the suggestion only for a room with neither
     const cur = this.s._schedFor(r.id)?.id || (r.default_scene ? `scene:${r.default_scene}` : undefined);
-    this._guide = { roomId: r.id, step: 0, exclude: [...(r.exclude || [])], plan: cur || this._suggestedPlan(r)?.id || "everyday", picked: [] };
+    this._guide = { roomId: r.id, step: 0, exclude: [...(r.exclude || [])], plan: cur || this._suggestedPlan(r)?.id || (this._starterPeriods().length ? "everyday" : "none"), picked: [] };
   }
 
   /** Setup guide shown on 'Set up': lights → daily plan → controls → conflicts. */
@@ -667,8 +684,8 @@ export class RoomsView extends View {
       ${g.step === 1 ? html`
         <div class="muted small">A daily plan changes the scene through the day. Lights that are on fade to the new scene; switches turn lights on in the current one. Or pick one default scene${st?.hue_lights?.length ? " (Hue smart scenes change by themselves)" : ""}. This is what Auto uses: on dashboard cards, switches and other controls.</div>
         <div class="choices">
-          ${this.s.schedules.some((s) => s.name.toLowerCase() === "everyday") ? nothing : html`<label class="choice ${g.plan === "everyday" ? "on" : ""}"><input type="radio" name="plan" .checked=${g.plan === "everyday"} @change=${() => (this._guide = { ...g, plan: "everyday" })} />
-            <div><b>Everyday</b><div class="muted small">Bright from 07:00 · Evening from 30 min before sunset · Night from 22:30</div></div></label>`}
+          ${!this._starterPeriods().length ? nothing : html`<label class="choice ${g.plan === "everyday" ? "on" : ""}"><input type="radio" name="plan" .checked=${g.plan === "everyday"} @change=${() => (this._guide = { ...g, plan: "everyday" })} />
+            <div><b>Everyday</b><div class="muted small">${this._starterPeriods().map((p) => `${this.v.plans._periodLabel(p)} ${this.s.scene(p.scene_id)?.name}`).join(" · ")}</div></div></label>`}
           ${this.s.schedules.map((s) => html`<label class="choice ${g.plan === s.id ? "on" : ""}">
             <input type="radio" name="plan" .checked=${g.plan === s.id} @change=${() => (this._guide = { ...g, plan: s.id })} />
             <div><b>${s.name}</b>${s.id === this._suggestedPlan(r)?.id ? html` <span class="chip tiny">suggested</span>` : nothing}${s.rooms.length ? html` <span class="muted small" data-usedby>used by ${s.rooms.length} room${s.rooms.length > 1 ? "s" : ""}</span>` : nothing}<div class="muted small">${this.v.plans._sortedPeriods(s).map((p) => `${this.v.plans._periodLabel(p)} ${this.s.scene(p.scene_id)?.name || ""}`).join(" · ")}</div></div></label>`)}

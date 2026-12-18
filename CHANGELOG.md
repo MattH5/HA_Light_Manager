@@ -26,10 +26,11 @@ without writing automations. Everything runs inside Home Assistant: no add-on, n
   control its lights, with Open and Disable.
 
 ### Scenes
-- 26 ready-made scenes in five groups (Everyday, Unwind, Entertainment, Nature, Seasonal). Colour scenes only show
-  in rooms with colour lights. Evening scenes are bright enough to live in, mood scenes let the colour lamps lead (Movie
-  night, Fireplace and Aurora switch plain white ceilings off), and lively scenes change as often as every second.
-  Upgrading updates the default scenes and plans you haven't changed.
+- 27 scenes in five groups. Focus and Bright use steady white even in rooms with only colour bulbs.
+  Night light starts at 2% on both main and accent lights.
+- Listening slowly shifts between indigo and rose. Chill keeps warm light on faces while lamps change colour.
+  Party changes faster on lamps than overhead. Movie night stays steady and Fireplace alone uses Flicker.
+- Upgrades refresh unedited defaults and preserve room favourites. New favourites suit each plan and its lights.
 - A scene sets main lights, colour-capable main lights and accent lights separately. White-only lights always get a
   matching white. In colour scenes, **white-only bulbs** (plain white downlights) can follow the main lights, be dimmed
   further (in scenes without colour main lights), or switch off so the colour lamps lead.
@@ -55,8 +56,9 @@ without writing automations. Everything runs inside Home Assistant: no add-on, n
 - Favourites per room or for all rooms, in your order.
 
 ### Daily plans
-- Six ready-made plans (Everyday, Living areas, Bedroom, Kitchen & bathroom, Study, Kids' room). A plan sets each
-  room's scene through the day, by fixed times or sunrise, sunset, dawn and dusk with offsets.
+- Seven plans cover Everyday, Living areas, Bedroom, Kitchen, Bathroom, Study and Kids' room.
+  Setup suggests a plan by room name. Existing Kitchen & bathroom assignments stay together until changed.
+- A scene held until the next period follows its own room’s plan changes, even when other rooms change earlier.
 - Lights that are already on fade along when the plan moves on.
 - A room can run a **default scene** instead of a plan, including a Hue smart scene (listed first), which Hue changes
   through the day by itself. **Auto** on cards, switches and other controls means the room's plan or default scene.

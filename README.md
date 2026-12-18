@@ -22,7 +22,7 @@ Set up and control your lights from the Home Assistant sidebar, one room at a ti
 Version 1.0.0 is still in testing. Pick a room with lights already assigned to it in Home Assistant.
 
 1. Open **Light Manager** in the Home Assistant sidebar. In **Rooms**, find a room under **Your areas** and tap **Set up**.
-2. Tick the lights you want to use and choose the **Everyday** plan.
+2. Tick the lights you want to use and choose the suggested plan or pick another one.
 3. You can skip switches and sensors for now. Check whether any other automations control those lights, then tap **Done**.
 4. Switch the lights on. Tap **All scenes…** and try a few. Star the ones you’d like to keep handy.
 
@@ -56,9 +56,9 @@ You can use the same **Reading** scene in the lounge and bedroom without setting
 </td>
 <td valign="middle">
 
-Start with a ready-made plan and adjust the times to suit you.
+Choose from [seven daily plans](docs/FEATURES.md#daily-plans) and adjust the times to suit you.
 
-Wake up to warm light, switch to **Golden hour** half an hour before sunset and dim the lights at bedtime.
+The **Study** plan keeps your desk bright during work hours. At 2 am, the **Bathroom** plan starts dimmable lights at 2%.
 
 </td>
 </tr>
@@ -69,13 +69,13 @@ Wake up to warm light, switch to **Golden hour** half an hour before sunset and 
 <table>
 <tr>
 <td width="38%" align="center">
-  <a href="docs/images/readme/editor.png"><img src="docs/images/readme/editor.png" width="225" alt="Movie night in the scene editor with four changing colours"></a>
+  <a href="docs/images/readme/editor.png"><img src="docs/images/readme/editor.png" width="225" alt="Listening in the scene editor with soft violet lighting"></a>
 </td>
 <td valign="middle">
 
 Set the brightness and warmth for the room, then adjust the accent lights separately.
 
-Dim the ceiling lights and let your light strips and bars cycle through colours without setting up each bulb.
+Try **Listening** for a slow change from indigo to rose, or **Party** for faster colours.
 
 </td>
 </tr>

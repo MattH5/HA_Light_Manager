@@ -16,7 +16,7 @@ flowchart TB
   subgraph STORE["Storage"]
     store["store.py<br/>config store: data + meta (settings, markers)<br/>runtime store: cache (runtime, looks, undo, ...)"]
     mig["migrations.py<br/>migrate_item / migrate_config,<br/>default bookkeeping + upgrades"]
-    defaults["defaults.py<br/>default scenes, plans, restore"]
+    defaults["defaults.py<br/>scene and plan presets,<br/>room favourites, restore"]
   end
 
   subgraph ENG["Engine (runtime)"]
@@ -26,7 +26,7 @@ flowchart TB
     dyn["engine_dynamic.py<br/>colour / Breathe / Flicker clocks<br/>indexed Flicker targets"]
     ctl["engine_controls.py<br/>bindings, relay listeners<br/>motion and media ownership"]
     det["engine_detect.py<br/>outside-change detection"]
-    plans["engine_plans.py<br/>plan timer, twilight tick"]
+    plans["engine_plans.py<br/>shared timer for due plans,<br/>twilight tick"]
     shared["engine_shared.py<br/>constants, RoomRuntime"]
     logic["light_logic.py (pure)<br/>brightness pipeline, scene parts,<br/>command parameters"]
     sender["sender.py · Sender<br/>contexts, expectations,<br/>tracked per-network calls,<br/>throttle slots (only when strained)"]
@@ -64,6 +64,7 @@ flowchart TB
   ws -- "save / validate detached import<br/>before preview and replacement" --> mig
   ws -- "save recovery copy first<br/>Undo checks copy ID" --> store
   engine --> store
+  engine -- "room favourites" --> defaults
   engine --- commands
   engine --- snapshots
   commands --> shared

@@ -140,6 +140,9 @@ def light_params(modes: set[str], scene: dict[str, Any] | None, brightness: int 
             params["color_temp_kelvin"] = clamp_kelvin(scene["color_temp_kelvin"], *kelvin_range)
         return params
     mode = scene.get("color_mode")
+    if mode == "rgb" and not modes & COLOR_MODES_RGB:
+        # A tunable white lamp assigned to accent can use the part's fallback white.
+        mode = "color_temp"
     if mode == "color_temp" and modes & COLOR_MODES_TEMP and scene.get("color_temp_kelvin"):
         params["color_temp_kelvin"] = clamp_kelvin(scene["color_temp_kelvin"], *kelvin_range)
     elif mode == "rgb" and modes & COLOR_MODES_RGB and scene.get("rgb_color"):

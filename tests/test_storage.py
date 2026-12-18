@@ -17,8 +17,8 @@ from .test_engine import COLOR, add, setup
 BK = defaults.BOOKKEEPING
 
 
-def _v8_store(extra_meta=None, edit=None):
-    """An 0.33-style single-file store: current default scenes and plans, no bookkeeping, runtime in meta."""
+def _unmarked_store(extra_meta=None, edit=None):
+    """A single-file store: current default scenes and plans, no bookkeeping, runtime in meta."""
     scenes, by = {}, {}
     for i, (name, spec) in enumerate(defaults.SCENES.items()):
         scenes[f"s{i}"] = {"id": f"s{i}", "name": name, **copy.deepcopy(spec)}
@@ -30,7 +30,7 @@ def _v8_store(extra_meta=None, edit=None):
         periods = [{"id": f"{i}-{j}", "trigger": t, **({"time": tm} if tm else {}), **({"offset": o} if o else {}),
                     "scene_id": by[n]} for j, (t, tm, o, n) in enumerate(spec)]
         plans[f"p{i}"] = {"id": f"p{i}", "name": name, "enabled": True, "rooms": [], "periods": periods, "transition": 60}
-    meta = {"seeded_plans": True, "seeded_dynamic": True, "defaults_version": 8, "step_transition": True,
+    meta = {"seeded_plans": True, "seeded_dynamic": True, "defaults_version": defaults.DEFAULTS_VERSION, "step_transition": True,
             "settings": {"fade_on": 2}, **(extra_meta or {})}
     return {"version": 1, "key": "light_manager", "data": {"scenes": scenes, "rooms": {}, "schedules": plans,
                                                            "bindings": {}, "meta": meta}}, by
@@ -50,7 +50,7 @@ OLD_RUNTIME = {
 
 async def test_single_file_store_split(hass: HomeAssistant, hass_storage):
     """0.33 kept runtime and caches in the config file: they move to the runtime store, the config stays intact."""
-    old, by = _v8_store(copy.deepcopy(OLD_RUNTIME), edit={"Relax": {"brightness": 55}})
+    old, by = _unmarked_store(copy.deepcopy(OLD_RUNTIME), edit={"Relax": {"brightness": 55}})
     hass_storage["light_manager"] = copy.deepcopy(old)
     store = LightManagerStore(hass)
     await store.async_load()
@@ -62,7 +62,7 @@ async def test_single_file_store_split(hass: HomeAssistant, hass_storage):
         assert set(config[c]) == set(old["data"][c])
     # bookkeeping worked out once: untouched defaults unedited, the edited one marked
     scenes = config["scenes"]
-    assert {k: scenes[by["Evening"]][k] for k in BK} == {"default": "Evening", "default_version": 8, "edited": False}
+    assert {k: scenes[by["Evening"]][k] for k in BK} == {"default": "Evening", "default_version": defaults.DEFAULTS_VERSION, "edited": False}
     assert scenes[by["Relax"]]["edited"] is True and scenes[by["Relax"]]["brightness"] == 55
     assert all(p["default"] == p["name"] and p["edited"] is False for p in config["schedules"].values())
     # nothing else in the config changed
@@ -75,7 +75,7 @@ async def test_single_file_store_split(hass: HomeAssistant, hass_storage):
 
 
 async def test_engine_reads_moved_runtime(hass: HomeAssistant, hass_storage):
-    old, by = _v8_store(copy.deepcopy(OLD_RUNTIME))
+    old, by = _unmarked_store(copy.deepcopy(OLD_RUNTIME))
     old["data"]["rooms"] = {"r1": {"id": "r1", "name": "R", "enabled": True, "lights": ["light.x"]}}
     hass.states.async_set("light.x", "on", COLOR)
     hass_storage["light_manager"] = old
@@ -86,7 +86,7 @@ async def test_engine_reads_moved_runtime(hass: HomeAssistant, hass_storage):
 
 async def test_split_is_idempotent(hass: HomeAssistant, hass_storage):
     """A move that wrote the runtime store but not the config: the runtime store's copy wins, the config is cleaned."""
-    old, _ = _v8_store({"last_off": {"light.a": {"brightness": 1}}})
+    old, _ = _unmarked_store({"last_off": {"light.a": {"brightness": 1}}})
     hass_storage["light_manager"] = old
     hass_storage["light_manager.runtime"] = {"version": 1, "key": "light_manager.runtime",
                                              "data": {"last_off": {"light.a": {"brightness": 200}}}}
@@ -119,9 +119,9 @@ async def test_runtime_saves_leave_config_alone(hass: HomeAssistant, hass_storag
 async def test_fresh_install_marked(hass: HomeAssistant, hass_storage):
     data = await setup(hass)
     scenes = data.store.items("scenes").values()
-    assert len(scenes) == 26 and all(s["default"] == s["name"] and s["default_version"] == 8 and not s["edited"] for s in scenes)
+    assert len(scenes) == len(defaults.SCENES) and all(s["default"] == s["name"] and s["default_version"] == defaults.DEFAULTS_VERSION and not s["edited"] for s in scenes)
     assert all(p["default"] == p["name"] and not p["edited"] for p in data.store.items("schedules").values())
-    assert {"defaults_version": 8, "default_flags": True, "step_transition": True}.items() <= data.store.meta.items()
+    assert {"defaults_version": defaults.DEFAULTS_VERSION, "default_flags": True, "step_transition": True}.items() <= data.store.meta.items()
     assert data.store.cache == {} or set(data.store.cache) <= set(OLD_RUNTIME)
 
 
@@ -139,7 +139,7 @@ async def test_save_sets_edited(hass: HomeAssistant, hass_ws_client):
 
     # a new name, icon or fade isn't an edit; the panel can't set the bookkeeping
     got = await save("scenes", {**relax, "name": "Unwind", "icon": "mdi:x", "transition": 9, "edited": True, "default": "Night"})
-    assert {k: got[k] for k in BK} == {"default": "Relax", "default_version": 8, "edited": False}
+    assert {k: got[k] for k in BK} == {"default": "Relax", "default_version": defaults.DEFAULTS_VERSION, "edited": False}
     got = await save("scenes", {**got, "brightness": 40})
     assert got["edited"] is True
     got = await save("scenes", {**got, "brightness": relax["brightness"]})
@@ -159,7 +159,7 @@ async def test_save_sets_edited(hass: HomeAssistant, hass_ws_client):
     await client.send_json({"id": 99, "type": f"{DOMAIN}/restore_defaults"})
     assert (await client.receive_json())["success"]
     relax = data.store.get("scenes", relax["id"])
-    assert {k: relax[k] for k in BK} == {"default": "Relax", "default_version": 8, "edited": False}
+    assert {k: relax[k] for k in BK} == {"default": "Relax", "default_version": defaults.DEFAULTS_VERSION, "edited": False}
     assert data.store.get("schedules", plan["id"])["edited"] is False
 
 
@@ -183,7 +183,7 @@ async def test_export_import_undo_round_trip(hass: HomeAssistant, hass_ws_client
     got = data.store.get("scenes", relax["id"])
     assert got["brightness"] == 5 and got["default"] == "Relax" and got["edited"] is True
     evening = next(s for s in data.store.items("scenes").values() if s["name"] == "Evening")
-    assert evening["edited"] is False and evening["default_version"] == 8
+    assert evening["edited"] is False and evening["default_version"] == defaults.DEFAULTS_VERSION
     assert hass_storage["light_manager.runtime"]["data"]["pre_import_kind"] == "import"
     assert "pre_import" not in hass_storage["light_manager"]["data"]["meta"]
     # undo brings back the config as it was, bookkeeping included
@@ -199,15 +199,15 @@ async def test_export_import_undo_round_trip(hass: HomeAssistant, hass_ws_client
 
 def test_upgrade_touches_only_unedited_defaults():
     data = {"scenes": {}, "rooms": {}, "schedules": {}, "bindings": {}}
-    for sid, name, version, edited in (("a", "Relax", 7, False), ("b", "Night", 7, True), ("c", "Evening", 8, False)):
+    for sid, name, version, edited in (("a", "Relax", 7, False), ("b", "Night", 7, True), ("c", "Evening", defaults.DEFAULTS_VERSION, False)):
         data["scenes"][sid] = {"id": sid, "name": f"My {name}", "brightness": 1, "favourite": True, "photo": 1,
                                "default": name, "default_version": version, "edited": edited}
     data["scenes"]["u"] = {"id": "u", "name": "Mine", "brightness": 1}
     out = migrations.upgrade_defaults(data)
     s = data["scenes"]
     assert out["scenes"] == ["Relax"]
-    assert s["a"]["brightness"] == 70 and s["a"]["name"] == "My Relax" and s["a"]["favourite"] and s["a"]["photo"] == 1
-    assert s["a"]["default_version"] == 8 and s["a"]["edited"] is False
+    assert s["a"]["brightness"] == 52 and s["a"]["name"] == "My Relax" and s["a"]["favourite"] and s["a"]["photo"] == 1
+    assert s["a"]["default_version"] == defaults.DEFAULTS_VERSION and s["a"]["edited"] is False
     assert s["b"]["brightness"] == 1 and s["c"]["brightness"] == 1 and s["u"] == {"id": "u", "name": "Mine", "brightness": 1}
 
 

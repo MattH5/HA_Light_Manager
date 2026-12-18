@@ -13,7 +13,7 @@
 - **Relays**: detachable-relay wall switches are detected; Light Manager can turn the relay on before turning the bulbs on, keep it always on, and keep detached mode enabled.
 - **Hands-off detection**: lights changed by another automation or by hand are left alone (no schedule/motion/media changes) until they're turned off or you press "Take back".
   A plain turn-on from elsewhere (dashboard toggle, an automation or script calling `light.turn_on`/`toggle` with no brightness or colour) is *not* an outside change: the light stays on Auto and gets the room's current scene. Only calls that set brightness, colour, effect or apply a scene count. For changes made outside Home Assistant (Hue app, remotes bound to bulbs), a light that comes back looking as it did when it went off counts as a plain turn-on.
-- **Main and accent lights**: each light in a room is *main* (ceiling, general) or *accent* (lamps, strips, colour — the default for colour-capable lights). A scene can give accent lights their own white, colour or dynamic look (e.g. Night Music: main 10% warm white, accent Sunset colours). Without an accent part, accent lights follow the main settings.
+- **Main and accent lights**: each light in a room is *main* (ceiling, general) or *accent* (lamps, strips, colour — the default for colour-capable lights). A scene can give accent lights their own white, colour or dynamic look (for example, Listening uses 6% warm white on plain main lights and 34% indigo to rose on accents). Without an accent part, accent lights follow the main settings.
 
 ## Scenes and brightness
 
@@ -24,13 +24,29 @@
 - **Day and night brightness adjustment**: each room has a Day and a Night adjustment, from -50 to +50 (default 0), added to every scene's brightness and kept between 1% and 100% (a scene at 25% with +10 gives 35%; a scene at 3% with -10 stays on at 1%). Rooms upgraded from the earlier multipliers get round((m - 100) / 2). Lights blend between the two through dusk and dawn (civil twilight, so about 25 minutes at mid latitudes and longer in a northern summer), following the sun at your home's location; static scenes are moved along once a minute with a long fade, and changing or breathing scenes pick it up on their next step. Each light also has a brightness trim (25-150%) to balance bulbs.
 - **Colour main lights**: a scene can also give main lights that can do colour their own look (`main_colour`); white-only main lights keep the scene's white.
 - **White-only bulbs in colour scenes**: Same as the main lights, Dim (their own level, so the colour lights lead; only in scenes without colour main lights, where the main brightness already only reaches white-only bulbs) or Off (switched off while the scene is on; the next scene brings them back).
-- **Default scenes** (26): *Everyday* Wake up, Morning, Bright, Focus, Reading, Golden hour, Relax, Evening, Cosy, Night, Night light; *Unwind* Chill, Spa, Romantic, Bedtime; *Entertainment* Movie night, Gaming, Dinner, Party; *Nature* Sunrise, Sunset glow, Ocean, Aurora, Fireplace; *Seasonal* Festive, Halloween. Colour scenes only show in rooms with colour lights. Evenings step down mostly through warmth (Relax 70%, Evening 60%, Night 40%, then Night light 10% only in the small hours); mood scenes let the accents lead, with white-only ceilings low or off; Fireplace, Cosy, Romantic and Halloween flicker. Upgrades update the default scenes and plans you haven't edited.
+
+The **27 built-in scenes** are grouped by use. Rooms with white lights alone can use the everyday whites and Dinner.
+
+| Group | Scenes |
+| --- | --- |
+| Everyday | Wake up, Morning, Bright, Focus, Reading, Golden hour, Relax, Evening, Cosy, Night, Night light |
+| Unwind | Chill, Listening, Spa, Romantic, Bedtime |
+| Entertainment | Movie night, Gaming, Dinner, Party |
+| Nature | Sunrise, Sunset glow, Ocean, Aurora, Fireplace |
+| Seasonal | Festive, Halloween |
+
+Only Fireplace uses Flicker by default. Movie night, Aurora and Fireplace switch white-only main lights off.
+For colour parts that specify a fallback white, tunable lamps use that white within their supported range.
+
 - **Hue and HA scene colours**: tiles, card buttons and the Auto button show a starred Hue or Home Assistant scene's colours. Home Assistant scenes give them from their own settings; Hue doesn't share a scene's colours with Home Assistant, so Light Manager reads the room's lights a few seconds after the scene is shown (from Light Manager, the Hue app or anywhere else) and keeps the latest look per room. Until then the tile says "Colours show after it's used once".
 
 ## Plans and controls
 
 - **Daily plan or default scene**: a room runs a daily plan, or instead one default scene (a Light Manager, Hue or Home Assistant scene; Hue smart scenes are listed first, as Hue changes them through the day). *Auto* everywhere (cards, pop-up, the select entity, switches, motion sensors, "Back to Auto" after media stops, taking a room back) means what the plan or default scene says now. A Hue or HA default is starred in the room automatically; the room's brightness adjustment doesn't apply to it. The select option is still `Auto` and the service action is still `auto`.
-- **Default plans** (6): Everyday, Living areas, Bedroom, Kitchen & bathroom, Study, Kids' room. A room's default favourites are its plan's scenes, plus Movie night, Chill, Dinner and Party in rooms with colour lights. *Settings → Restore defaults* puts all of this back (with Undo) and keeps your rooms and your own scenes and plans.
+- The [seven plans](FEATURES.md#daily-plans) use steady whites. The setup guide suggests a plan by room name and keeps an existing choice.
+- A new room gets its plan scenes as favourites. Extras depend on the plan and available bulbs. For example, a colour Bedroom adds Listening and Bedtime, a colour Bathroom adds Spa and a Kitchen adds Dinner. Party is available separately.
+- Upgrades refresh unedited defaults. An assigned **Kitchen & bathroom** plan keeps its rooms and periods. To use the separate plans, open each room and choose **Change** beside its daily plan. A missing scene can prevent an automatic plan update.
+- **Settings → Restore defaults** resets built-in scenes, plans and room favourites. It keeps your rooms, assignments and custom presets. You can undo the reset.
 - **Schedules**: time-of-day periods (fixed time, or sunrise/sunset/dawn/dusk ± offset) that set each room's scene. A room's lights that are already on can fade along to the new scene.
 - **Controls** (switches & sensors): link TV/media players (playing/paused/idle/off → scene, Auto or off), and any HA device trigger (Hue, ZHA, Zigbee2MQTT, Z-Wave remotes…), event entities, entity state changes, motion sensors or raw triggers to rooms with preset actions: toggle, on, off, set scene, cycle scenes, brighter/dimmer, Auto. Every scene picker also lists the Hue and Home Assistant scenes starred in the control's room (for a control across several rooms, those starred in all of them; Hue smart scenes first). If one is later unstarred, the Rooms page shows a Fix hint; a room that can't show it is left as it is (On uses the room's own scene instead).
 - Each room gets a `select.<room>_scene` entity (Auto + scenes) for dashboards and voice.

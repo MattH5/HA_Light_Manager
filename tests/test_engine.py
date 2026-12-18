@@ -58,7 +58,7 @@ async def test_config_flow_and_health_before_and_after_setup(hass: HomeAssistant
 
 async def test_setup_defaults_and_ws(hass: HomeAssistant, hass_ws_client):
     data = await setup(hass)
-    assert len(data.store.items("scenes")) == 26
+    assert len(data.store.items("scenes")) == 27
     client = await hass_ws_client(hass)
     await client.send_json({"id": 1, "type": f"{DOMAIN}/config"})
     msg = await client.receive_json()
@@ -538,7 +538,7 @@ async def test_hold_until_released_survives_off_and_next_period(hass: HomeAssist
     calls.clear()
     boundary = dt_util.start_of_local_day() + timedelta(hours=9)
     data.engine._schedule_unsub()  # consume the scheduled callback before replaying it
-    await data.engine._on_boundary(boundary)
+    await data.engine._on_boundary(boundary, [data.engine.schedule_for_room(room["id"])["id"]])
     await hass.async_block_till_done()
     assert not calls
     assert data.engine.runtime[room["id"]].override_scene_id == cinema["id"]
@@ -576,6 +576,36 @@ async def test_next_period_releases_hold_and_only_updates_managed_lights(hass):
     assert len(calls) == 1 and ents(calls[0]) == ["light.a"]
     assert calls[0].data["brightness_pct"] == 90 and calls[0].data["transition"] == 14
     assert "light.b" in data.engine.external
+
+
+async def test_next_period_is_local_to_each_plan_even_with_a_shared_timer(hass):
+    data = await setup(hass)
+    calls, cinema, day, lounge = await _two_scene_room(hass, data)
+    data.store.items("schedules").clear()
+    start = dt_util.start_of_local_day() + timedelta(hours=18)
+    with patch("custom_components.light_manager.engine_plans.async_track_point_in_time") as timer:
+        rooms = [lounge]
+        for name in ("study", "bedroom"):
+            entity = f"light.{name}"
+            hass.states.async_set(entity, "on", COLOR)
+            rooms.append(await add(data, "rooms", {"name": name, "lights": [entity]}))
+        for room, at in zip(rooms, ("19:00", "18:00", "18:00"), strict=True):
+            await add(data, "schedules", {"name": room["name"], "rooms": [room["id"]],
+                                          "periods": [{"id": "next", "time": at, "scene_id": day["id"]}]})
+        for room in rooms:
+            await data.engine.async_set_override(room["id"], cinema["id"], hold="until_next_period")
+        calls.clear()
+        with patch("custom_components.light_manager.engine_plans.dt_util.now", return_value=start - timedelta(minutes=1)):
+            data.engine._schedule_next_boundary()
+        with patch("custom_components.light_manager.engine_plans.dt_util.now", return_value=start):
+            await timer.call_args.args[1](start)
+        assert set(by_light(calls)) == {"light.study", "light.bedroom"}
+        assert data.engine.runtime[lounge["id"]].override_scene_id == cinema["id"]
+        assert timer.call_args.args[2] == start + timedelta(hours=1)
+        calls.clear()
+        await timer.call_args.args[1](start + timedelta(hours=1))
+        assert set(by_light(calls)) == {"light.a", "light.b"}
+        assert data.engine.runtime[lounge["id"]].override_scene_id is None
 
 
 async def test_resume_single_light(hass: HomeAssistant):
@@ -700,14 +730,14 @@ async def test_export_import_and_undo(hass: HomeAssistant, hass_ws_client):
     client = await hass_ws_client(hass)
     await client.send_json({"id": 1, "type": f"{DOMAIN}/export"})
     exported = (await client.receive_json())["result"]
-    assert exported["format"] == "light_manager" and len(exported["scenes"]) == 26
+    assert exported["format"] == "light_manager" and len(exported["scenes"]) == 27
     trimmed = {**exported, "scenes": dict(list(exported["scenes"].items())[:2])}
     await client.send_json({"id": 2, "type": f"{DOMAIN}/import", "data": trimmed})
     assert (await client.receive_json())["result"]["counts"]["scenes"] == 2
     assert len(data.store.items("scenes")) == 2
     await client.send_json({"id": 3, "type": f"{DOMAIN}/import", "undo": True})
     assert (await client.receive_json())["success"]
-    assert len(data.store.items("scenes")) == 26
+    assert len(data.store.items("scenes")) == 27
     await client.send_json({"id": 4, "type": f"{DOMAIN}/import", "data": {"nope": 1}})
     assert (await client.receive_json())["error"]["code"] == "invalid_file"
 
@@ -773,7 +803,7 @@ async def test_saved_extras_cleaned_and_groups_skipped(hass: HomeAssistant):
 async def test_default_plans_seeded(hass: HomeAssistant):
     data = await setup(hass)
     names = {s["name"] for s in data.store.items("schedules").values()}
-    assert {"Everyday", "Bedroom", "Living areas", "Kitchen & bathroom", "Study", "Kids' room"} <= names
+    assert {"Everyday", "Bedroom", "Living areas", "Kitchen", "Bathroom", "Study", "Kids' room"} == names
     assert all(not s["rooms"] for s in data.store.items("schedules").values())
 
 
@@ -795,7 +825,7 @@ async def test_scene_entities_and_pictures(hass: HomeAssistant, hass_client_no_a
     await hass.services.async_call("scene", "turn_on", {"entity_id": ent_id}, blocking=True)
     await hass.async_block_till_done()
     assert data.engine.runtime[room["id"]].override_scene_id == relax["id"]
-    assert calls[-1].data["brightness_pct"] == 60  # colour light = accent part of Relax
+    assert calls[-1].data["brightness_pct"] == 48  # colour light = accent part of Relax
     client = await hass_client_no_auth()
     resp = await client.get(st.attributes["entity_picture"])
     assert resp.status == 200 and "svg" in resp.headers["Content-Type"]
@@ -966,12 +996,12 @@ async def test_pre_v4_store_gets_missing_defaults(hass: HomeAssistant, hass_stor
         "meta": {"seeded_plans": True, "seeded_dynamic": True, "defaults_version": 3}}}
     data = await setup(hass)
     scenes = {s["name"]: s for s in data.store.items("scenes").values()}
-    assert scenes["Bright"]["id"] == "b" and scenes["Bright"]["color_temp_kelvin"] == 5000
-    assert scenes["Bright"]["accent"]["rgb_color"] == [175, 212, 255] and scenes["Bright"]["edited"] is False  # v3 -> v8
+    assert scenes["Bright"]["id"] == "b" and scenes["Bright"]["color_temp_kelvin"] == 4500
+    assert scenes["Bright"]["accent"]["brightness"] == 95 and scenes["Bright"]["edited"] is False  # v3 -> v9
     assert scenes["Relax"]["brightness"] == 70 and not scenes["Relax"].get("accent") and scenes["Relax"]["edited"] is True
     assert "default" not in scenes["Concentrate"]  # not recognised: left as the user's own scene
     assert {"Focus", "Movie night", "Chill", "Spa", "Dinner", "Sunrise", "Reading", "Halloween"} <= set(scenes)
-    assert len(data.store.items("schedules")) == 6
+    assert len(data.store.items("schedules")) == 7
     everyday = next(p for p in data.store.items("schedules").values() if p["name"] == "Everyday")
     assert everyday["rooms"] == ["x"] and len(everyday["periods"]) == 1 and everyday["edited"] is True
     eng = data.engine
@@ -991,7 +1021,7 @@ async def test_restore_defaults_and_undo(hass: HomeAssistant, hass_ws_client):
     await client.send_json({"id": 1, "type": f"{DOMAIN}/restore_defaults"})
     assert (await client.receive_json())["success"]
     relax = next(s for s in data.store.items("scenes").values() if s["name"] == "Relax")
-    assert relax["brightness"] == 70 and relax["accent"]["rgb_color"] == [255, 120, 70]
+    assert relax["brightness"] == 52 and relax["accent"]["color_temp_kelvin"] == 2400
     assert data.store.get("scenes", mine["id"])["brightness"] == 33   # user's own scene kept
     await client.send_json({"id": 2, "type": f"{DOMAIN}/import", "undo": True})
     assert (await client.receive_json())["success"]
@@ -1186,7 +1216,7 @@ async def test_d2_restore_defaults(hass: HomeAssistant, hass_ws_client):
     byid = data.store.data["scenes"]
     names = lambda ids: [byid[i]["name"] for i in ids]  # noqa: E731
     c = data.store.data["rooms"][colour_room["id"]]
-    assert names(c["favorites_order"]) == ["Morning", "Focus", "Golden hour", "Relax", "Evening", "Movie night", "Chill", "Dinner", "Party"]
+    assert names(c["favorites_order"]) == ["Morning", "Focus", "Reading", "Relax", "Night", "Night light", "Listening"]
     w = data.store.data["rooms"][white_room["id"]]
     assert names(w["favorites_add"])[:2] == ["Morning", "Bright"] and "Party" not in names(w["favorites_add"])
     assert not any(s.get("favourite") for s in byid.values())

@@ -16,7 +16,7 @@ Frontend sources live under `frontend/src/`. The table lists starting points for
 | Brightness, colour or grouping | `light_logic.py`, `light_groups.py`, `sender.py` | `test_light_logic.py`, `test_light_groups.py`, `test_daynight.py` |
 | Action, relay or race condition | `engine_commands.py`, `engine_controls.py`, `engine.py` | `test_room_commands.py`, `test_ordering.py`, `test_relays.py` |
 | Preview or Undo | `engine_snapshots.py`, `websocket_api.py` | `test_concurrency.py`, `test_imports.py` |
-| Stored field or default | `store.py`, `migrations.py`, `defaults.py` | `test_storage.py`, `test_defaults_v7.py` |
+| Stored field or default | `store.py`, `migrations.py`, `defaults.py` | `test_storage.py`, `test_defaults_v7.py`, `test_defaults_v9.py` |
 | Panel or card | `store.ts`, `views/`, `cards/` | `tools/smoke/run.cjs`, `test_card_dots.py` |
 | Setup, unload or services | `__init__.py`, `config_flow.py`, `services.yaml` | `test_lifecycle.py`, `test_engine.py` |
 
