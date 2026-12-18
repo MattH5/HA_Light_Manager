@@ -6,7 +6,7 @@ Overview
   its area's lights (minus excluded ones, never light groups) plus any extras.
 * A scene has a main part and an optional accent part (static white/colour, or a dynamic
   palette). Each light's role (main/accent) picks the part.
-* Scene brightness: (part brightness + room adjustment) x effect scale x light trim, clamped
+* Scene brightness: (part brightness + room adjustment + scene daylight points) x effect scale x light trim, clamped
   to 1–100%. The adjustment blends Day and Night values through civil twilight (0 to -6 degrees).
   An absolute slider level uses zero adjustment and still respects the trim.
 * Daily plans (schedules) pick each room's scene by time of day. At each change, lights that
@@ -25,6 +25,7 @@ Code layout: this module holds the lifecycle, rooms, scene apply, Hue/HA scenes,
 engine_commands orders room work and dispatches actions. engine_snapshots owns previews and bulk Undo.
 light_logic computes brightness, scene parts and command parameters. Sender owns contexts, expectations
 and group-aware delivery. Other mixins handle clocks (engine_dynamic), bindings and relays (engine_controls),
+media arbitration (engine_media),
 outside changes (engine_detect), schedules and twilight (engine_plans), and network monitoring (engine_health).
 Constants and RoomRuntime live in engine_shared. See docs/ARCHITECTURE.md.
 """
@@ -87,6 +88,7 @@ from .const import (
 from .defaults import extra_favourite_ids
 from .engine_commands import RoomCommandsMixin
 from .engine_controls import ControlsMixin
+from .engine_media import MediaMixin, Playback
 from .engine_detect import OutsideChangesMixin
 from .engine_dynamic import DynamicScenesMixin
 from .engine_health import NetworkHealthMixin
@@ -130,7 +132,7 @@ def _is_scene_change(event_data: Any) -> bool:
 
 
 class LightManagerEngine(
-    RoomCommandsMixin, SnapshotsMixin, DynamicScenesMixin, ControlsMixin, OutsideChangesMixin, PlansMixin, NetworkHealthMixin
+    RoomCommandsMixin, SnapshotsMixin, DynamicScenesMixin, ControlsMixin, MediaMixin, OutsideChangesMixin, PlansMixin, NetworkHealthMixin
 ):
     """Owns all listeners; rebuilt whenever config or the HA registries change."""
 
@@ -150,7 +152,7 @@ class LightManagerEngine(
         self._schedule_unsub: CALLBACK_TYPE | None = None
         self._sync_unsub: CALLBACK_TYPE | None = None
         self._init_snapshots()
-        self._media_timers: dict[str, dict[str, CALLBACK_TYPE | None]] = {}
+        self._playback: dict[str, Playback] = {}
         self._control_config: dict[str, Any] = {}
         self._config_lock = asyncio.Lock()
         self.external_cause: dict[str, str] = {}
@@ -163,6 +165,7 @@ class LightManagerEngine(
         self._hue_recalls: dict[str | None, float] = {}
         self._capturing: set[tuple[str, str]] = set()  # (room, Hue/HA scene ref) colour captures waiting
         # lights switched on outside HA that are still settling: {start, ctx, cancel}
+        self._restoring_lights: set[str] = set()
         self._settling: dict[str, dict[str, Any]] = {}
         self._startup_cleanup = True
         self._reload_lock = asyncio.Lock()
@@ -194,8 +197,14 @@ class LightManagerEngine(
             rt = self.runtime.setdefault(rid, RoomRuntime())
             rt.override_scene_id = d.get("override")
             rt.last_scene_id = d.get("last")
+            rt.media_owner = d.get("media_owner")
             rt.motion_on = bool(d.get("motion_on"))
             rt.motion_binding = d.get("motion_binding") if rt.motion_on else None
+            if rt.motion_on:
+                rt.motion_deadline = d.get("motion_deadline")
+                rt.motion_cleared = d.get("motion_cleared")
+                if d.get("motion_targets") is not None:
+                    rt.motion_targets = set(d["motion_targets"])
             rt.hold = d.get("hold") or HOLD_UNTIL_OFF
             rt.hold_until = d.get("hold_until")
         self.external = set(saved.get("external") or [])
@@ -207,7 +216,9 @@ class LightManagerEngine(
                 rid: {
                     "override": rt.override_scene_id, "last": rt.last_scene_id, "motion_on": rt.motion_on,
                     "motion_binding": rt.motion_binding if rt.motion_on else None,
-                    "hold": rt.hold, "hold_until": rt.hold_until,
+                    "motion_deadline": rt.motion_deadline, "motion_cleared": rt.motion_cleared,
+                    "motion_targets": sorted(rt.motion_targets) if rt.motion_targets is not None else None,
+                    "media_owner": rt.media_owner, "hold": rt.hold, "hold_until": rt.hold_until,
                 }
                 for rid, rt in self.runtime.items()
                 if rt.override_scene_id or rt.last_scene_id or rt.motion_on
@@ -221,16 +232,23 @@ class LightManagerEngine(
     def _cleanup_off_rooms(self) -> None:
         """After a restart, forget runtime for rooms whose lights are now off."""
         for rid, rt in self.runtime.items():
-            if not self.room_is_on(rid) and rt.hold != HOLD_RELEASED:
+            if (rt.hold != HOLD_RELEASED and not self.room_is_on(rid)
+                    and not self._restoring_lights.intersection(self.room_lights(rid))):
+                rt.media_owner = None
                 rt.override_scene_id = None
                 rt.last_scene_id = None
                 self._cancel_motion(rt)
         self.external = {
-            e for e in self.external if (s := self.hass.states.get(e)) and s.state == STATE_ON
+            e for e in self.external if e in self._restoring_lights or self.hass.states.is_state(e, STATE_ON)
         }
 
     async def async_start(self) -> None:
         self._restore_runtime()
+        self._restoring_lights = {
+            e for rid, rt in self.runtime.items() if rt.override_scene_id and rt.hold == HOLD_UNTIL_OFF
+            for e in self.room_lights(rid)
+            if not (state := self.hass.states.get(e)) or state.state not in (STATE_ON, STATE_OFF)
+        }
         for rid, rt in self.runtime.items():
             if rt.override_scene_id and rt.hold == HOLD_DURATION and rt.hold_until:
                 self._arm_hold_timer(rid, max(1.0, rt.hold_until - time.time()))
@@ -308,10 +326,9 @@ class LightManagerEngine(
         for cancel in list(self._timers):
             cancel()
         self._timers.clear()
-        for t in self._media_timers.values():
-            if t["cancel"]:
-                t["cancel"]()
-        self._media_timers.clear()
+        for playback in self._playback.values():
+            playback.cancel()
+        self._playback.clear()
         for st in self._settling.values():
             if st.get("cancel"):
                 st["cancel"]()
@@ -319,12 +336,13 @@ class LightManagerEngine(
         for rid, rt in self.runtime.items():
             if rt.hold_cancel:
                 rt.hold_cancel()
-            if rt.motion_off_cancel:
-                rt.motion_off_cancel()
+            for cancel in (rt.motion_off_cancel, rt.motion_limit_cancel):
+                if cancel:
+                    cancel()
             self._stop_dynamic(rid)
         self._persist()
         self.store.cache["network_health"] = self.health.export()
-        self.store.async_delay_save_cache()
+        await self.store.async_save_cache()
 
     @callback
     def _later(self, delay: float, action: Callable[[], None]) -> None:
@@ -415,7 +433,7 @@ class LightManagerEngine(
             if room_id not in rooms:
                 self._stop_dynamic(room_id)
                 rt = self.runtime.pop(room_id)
-                for cancel in (rt.hold_cancel, rt.motion_off_cancel):
+                for cancel in (rt.hold_cancel, rt.motion_off_cancel, rt.motion_limit_cancel):
                     if cancel:
                         cancel()
         self._reconcile_snapshots(rooms)
@@ -465,6 +483,7 @@ class LightManagerEngine(
     def _prune_caches(self, rooms: dict[str, dict[str, Any]]) -> None:
         """Drop per-light and per-room memory for lights and rooms that are gone, so it can't grow without bound."""
         lights = {e for room_lights in self._room_lights.values() for e in room_lights}
+        self._restoring_lights.intersection_update(lights)
         self.sender.prune(lights)
         self._native_fx = {e: v for e, v in self._native_fx.items() if e in lights}
         self._scene_off &= lights
@@ -871,6 +890,13 @@ class LightManagerEngine(
     def light_trim(self, room_id: str, entity_id: str | None) -> float:
         return logic.light_trim(self.store.get("rooms", room_id) or {}, entity_id)
 
+    def scene_adjust(self, room_id: str, scene: dict[str, Any] | None) -> float:
+        """Combine the room adjustment and an optional daylight offset before scaling and trims."""
+        if not scene or not scene.get("daylight"):
+            return self.room_adjust(room_id)
+        elevation = self.sun_elevation()
+        return self.room_adjust(room_id, elevation) + float(scene["daylight"]) * (1 - logic.night_weight(elevation))
+
     def level(self, room_id: str, base: float, entity_id: str | None = None, adjust: float | None = None,
               scale: float = 1.0) -> int:
         """Final brightness %: (base + the room's day/night adjustment) x scale (a Breathe dip or a flicker) x the
@@ -883,6 +909,8 @@ class LightManagerEngine(
         adjust: float | None = None,
     ) -> int:
         """Brightness % for a scene part on a light, through the pipeline."""
+        if adjust is None:
+            adjust = self.scene_adjust(room_id, scene)
         return self.level(room_id, (part or scene).get("brightness", 100), entity_id, adjust)
 
     def white_only(self, scene: dict[str, Any] | None, entity_id: str, role: str) -> dict[str, Any] | None:
@@ -893,6 +921,8 @@ class LightManagerEngine(
         self, room_id: str, scene: dict[str, Any], role: str, entity_id: str, adjust: float | None = None,
     ) -> int | None:
         """A light's static brightness in a scene through the pipeline; None when the scene switches it off."""
+        if adjust is None:
+            adjust = self.scene_adjust(room_id, scene)
         base = logic.static_base(scene, role, self._colour(entity_id))
         return None if base is None else self.level(room_id, base, entity_id, adjust)
 
@@ -1000,6 +1030,7 @@ class LightManagerEngine(
         skip_relays: bool = False,
         reason: str | None = None,
         slider_level: int | None = None,
+        started: set[str] | None = None,
     ) -> bool:
         """Turn a room (or some of its lights) on with a scene (scene None = plain on).
 
@@ -1038,7 +1069,7 @@ class LightManagerEngine(
         offs: list[str] = []  # white-only main lights the scene switches off
         role_idx: dict[str, int] = {}
         all_lights = self.room_lights(room_id)
-        adjust = self.room_adjust(room_id)
+        adjust = self.scene_adjust(room_id, scene)
         for entity_id in all_lights:
             if lights is not None and entity_id not in lights:
                 continue
@@ -1075,7 +1106,15 @@ class LightManagerEngine(
                 items.append((entity_id, params))
             else:  # switch / input_boolean relays used as plain lights
                 others.append(entity_id)
+        if started is not None:
+            # Never claim a target already lit before a sensor's command.
+            started.update(e for e, _ in items if not self.hass.states.is_state(e, STATE_ON))
+            started.update(e for e in others if not self.hass.states.is_state(e, STATE_ON))
         await self._send_on(items, transition, ctx)
+        for member, _ in items:
+            exp = self._expect.get(member)
+            if exp and exp.get("group_start"):
+                self._check_group_member(command, member, exp)
         await self._send_off([e for e in offs if (st := self.hass.states.get(e)) is None or st.state != STATE_OFF], transition, ctx)
         if others:
             await self.hass.services.async_call(
@@ -1261,7 +1300,7 @@ class LightManagerEngine(
 
     async def async_room_off(
         self, room_id: str, transition: float | None = None, respect_external: bool = False, fade: Any = None,
-        reason: str | None = None,
+        reason: str | None = None, targets: set[str] | None = None,
     ) -> None:
         if self._stopped or not self.room_enabled(room_id):
             return
@@ -1274,6 +1313,8 @@ class LightManagerEngine(
         lights, others = [], []
         self._scene_off.difference_update(self.room_lights(room_id))
         for entity_id in self.room_lights(room_id):
+            if targets is not None and entity_id not in targets:
+                continue
             if respect_external and entity_id in self.external:
                 continue
             if entity_id.startswith("light."):
@@ -1298,6 +1339,11 @@ class LightManagerEngine(
     ) -> None:
         rt = self.runtime.setdefault(room_id, RoomRuntime())
         self._cancel_hold(rt)
+        # Auto can be selected while a relay is starting and no lamp reports on yet.
+        if not scene_id or not apply:
+            self._invalidate_command(rt)
+        rt.manual_revision += 1
+        self._cancel_motion(rt)
         rt.override_scene_id = scene_id
         rt.hold = hold if scene_id else HOLD_UNTIL_OFF
         if scene_id and hold == HOLD_DURATION and duration:

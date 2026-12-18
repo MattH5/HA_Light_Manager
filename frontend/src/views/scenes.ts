@@ -429,6 +429,9 @@ export class ScenesView extends View {
       ${this._favSheet ? this._renderFavSheet() : nothing}
       <div class="sect">More options</div>
       <div class="glist">
+        ${row("daylight", "Daylight adjustment", s.daylight ? `${s.daylight > 0 ? "+" : ""}${s.daylight} points` : "Off", () => html`
+          <div class="muted small">Change this scene’s brightness in daylight. The extra points fade out at dusk, before each light’s trim.</div>
+          ${this.s._slider("Daylight adjustment", s.daylight ?? 0, -50, 50, (v) => this.s._patch({ daylight: v || undefined }), " points")}`)}
         ${row("trans", "Fade in", `${transition} s`, () => html`<div class="muted small">How quickly the lights change when this scene is picked.</div>
           ${this.s._slider("Fade in", transition, 0, 30, (v) => this.s._patch({ transition: v }), "s")}`)}
         <div class="rowi wrapi"><div class="txt"><div class="name">Brightness only</div><div class="sub">Keeps each light's own colour; only sets brightness</div></div>

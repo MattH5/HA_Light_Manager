@@ -63,6 +63,9 @@ The warmth slider calls the lights directly and can mark them as changed by hand
 ## Other cards
 Light Manager adds entities that work with standard cards — no custom card needed. The examples below were tested with the tile card, Bubble Card 3.2.0, Hue-Like Light Card 1.12.1 and Mushroom 5.2.3:
 - `select.<room>_scene`: scene picker for the room. **Auto** hands the room back to its daily plan or default scene; it shows **Manual** after something else changed a light, so picking a scene re-applies it.
+- Each control gets a `switch` named **Light Manager** followed by the control name. Search for the name
+  in the entity picker and add it to a dashboard. Switching it off disables the control and cancels
+  its pending timers. The lights keep their current state.
 - `scene.lm_<room>_<scene>`: one per room and scene (the `lm_` prefix avoids clashing with Hue/HA scenes of the same name), with a picture (generated from the scene's colours, or a photo you add in the scene editor). Activating it applies the Light Manager scene with room brightness, main/accent parts and hold rules. Eligible Light Manager scenes are enabled by default. Favourites control their placement in lists and cards.
 
 ```yaml

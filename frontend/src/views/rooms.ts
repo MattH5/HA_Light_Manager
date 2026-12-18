@@ -639,7 +639,7 @@ export class RoomsView extends View {
           name: friendly(this.hass, e), kind: "motion", config: { entities: [e], off_delay: isDoor ? 60 : 120 }, action: { type: "on" } }) });
       } else if (e.startsWith("media_player.")) {
         out.push({ icon: "mdi:television", label: friendly(this.hass, e), use: () => this.v.controls._newBinding([r.id], {
-          kind: "media", name: friendly(this.hass, e), config: { entity_id: e, only_if_on: true, return_after: 5, states: { playing: { type: "none" }, paused: { type: "none" }, idle: { type: "auto" }, off: { type: "auto" } } } }) });
+          kind: "media", name: friendly(this.hass, e), config: { ...this.v.controls._mediaDefaults(), entity_id: e, priority: dc === "speaker" ? "music" : "tv", return_after: 5 } }) });
       }
     }
     return out.slice(0, 8);

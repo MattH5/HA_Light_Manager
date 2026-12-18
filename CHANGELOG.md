@@ -2,6 +2,20 @@
 
 Light Manager follows [semantic versioning](https://semver.org). Each release on GitHub has these notes.
 
+## 1.1.0 (unreleased)
+
+- Choose the inputs that trigger a media scene and set a delay for each player state.
+  TV can take priority over music in shared rooms and hand back when it stops.
+  An optional power sensor can confirm that the TV switched off.
+- Start a motion or door control after sunset, below a lux limit or both. Doors can
+  turn lights on when they close. A maximum on-time covers a sensor that stays active.
+- Enable or pause each control with a Home Assistant switch. Add a daylight brightness
+  adjustment to individual scenes.
+- Check each grouped lamp's reported brightness after starting from Off. A missing
+  report can prompt one state refresh without repeating the light command.
+- Preserve a held scene as light attributes arrive during startup. Save runtime changes
+  before reloading the integration. Hand control back when someone changes a scene manually.
+
 ## 1.0.0 (unreleased)
 
 Light Manager adds a **Light Manager** panel to Home Assistant's sidebar for setting up lighting room by room,

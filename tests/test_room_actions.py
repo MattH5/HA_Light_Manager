@@ -3,6 +3,7 @@
 from datetime import timedelta
 from unittest.mock import patch
 
+import pytest
 from pytest_homeassistant_custom_component.common import async_fire_time_changed, async_mock_service
 
 from homeassistant.core import HomeAssistant
@@ -53,7 +54,8 @@ async def test_auto_during_off_fade_does_not_turn_room_on(hass: HomeAssistant):
     assert ons
 
 
-async def test_controls_named_in_the_lights_logbook(hass: HomeAssistant):
+@pytest.mark.parametrize("manual", [False, True])
+async def test_controls_named_in_the_lights_logbook(hass: HomeAssistant, manual):
     data = await setup(hass)
     ons, offs, scene, room = await _room(hass, data)
     other = await add(data, "scenes", {"name": "Bright", "brightness": 100, "color_mode": "color_temp", "color_temp_kelvin": 4000})
@@ -78,16 +80,19 @@ async def test_controls_named_in_the_lights_logbook(hass: HomeAssistant):
             hass.states.async_set(e, "on", {**COLOR, "color_mode": "color_temp", "color_temp_kelvin": 2700, "brightness": 153}, context=ctx)
         await hass.async_block_till_done()
         logs.clear()
-        hass.states.async_set("input_boolean.sw", "on")
-        await hass.async_block_till_done()
-        assert ("Laundry", "set to Bright by Laundry switch (Light Manager)", "light.b") in logs
-        logs.clear()
-        # a control that changes nothing leaves no line
-        hass.states.async_set("input_boolean.sw", "off")
-        await hass.async_block_till_done()
-        assert not [x for x in logs if x[2] and x[2].startswith("light.")]
+        if manual:
+            hass.states.async_set("input_boolean.sw", "on")
+            await hass.async_block_till_done()
+            assert ("Laundry", "set to Bright by Laundry switch (Light Manager)", "light.b") in logs
+            logs.clear()
+            # a control that changes nothing leaves no line
+            hass.states.async_set("input_boolean.sw", "off")
+            await hass.async_block_till_done()
+            assert not [x for x in logs if x[2] and x[2].startswith("light.")]
         hass.states.async_set("binary_sensor.door", "off", {"friendly_name": "Laundry door"})
         await hass.async_block_till_done()
         async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=1))
         await hass.async_block_till_done()
-    assert ("Laundry", "turned off by Laundry door (Light Manager)", "light.a") in logs
+    message = ("Laundry", "turned off by Laundry door (Light Manager)", "light.a")
+    assert (message in logs) == (not manual)
+    assert bool(offs) == (not manual)

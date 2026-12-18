@@ -1,6 +1,6 @@
 # Light Manager architecture
 
-Last updated for 1.0.0 (unreleased), defaults v11.
+Last updated for 1.1.0 (unreleased), defaults v11.
 
 Start with the [contributor guide](../CONTRIBUTING.md) for installation and checks.
 Use this map to follow one change from the panel or a control to the lights and back.
@@ -73,8 +73,9 @@ flowchart TB
     commands["engine_commands.py<br/>actions, room ownership,<br/>cancellation and retries"]
     snapshots["engine_snapshots.py<br/>preview owner, Undo revision,<br/>snapshot lock"]
     dyn["engine_dynamic.py<br/>colour / Breathe / Flicker clocks<br/>indexed Flicker targets"]
-    ctl["engine_controls.py<br/>bindings, relay listeners<br/>motion and media ownership"]
-    det["engine_detect.py<br/>outside-change detection"]
+    ctl["engine_controls.py<br/>bindings, relay listeners<br/>motion targets and deadlines"]
+    media["engine_media.py<br/>input filter, stable states,<br/>room priority and handover"]
+    det["engine_detect.py<br/>group reports and held scenes<br/>outside-change detection"]
     plans["engine_plans.py<br/>shared timer for due plans,<br/>twilight tick"]
     shared["engine_shared.py<br/>constants, RoomRuntime"]
     logic["light_logic.py (pure)<br/>brightness pipeline, scene parts,<br/>command parameters"]
@@ -88,6 +89,7 @@ flowchart TB
 
   subgraph API["Panel API and entities"]
     ws["websocket_api.py<br/>light_manager/* commands,<br/>config writer, subscribe payload"]
+    switches["switch.py<br/>control enabled flags"]
     sel["select.py<br/>select.&lt;room&gt;_scene"]
     scn["scene.py<br/>scene.lm_&lt;room&gt;_&lt;scene&gt;"]
     img["images.py<br/>swatches, photos"]
@@ -120,6 +122,8 @@ flowchart TB
   snapshots -- "guard each room on restore" --> commands
   engine --- dyn
   engine --- ctl
+  ctl --> media
+  media --> commands
   engine --- det
   engine --- plans
   dyn & ctl & det & plans --> shared
@@ -140,6 +144,7 @@ flowchart TB
   health -. "throttle rate, busy" .-> sender
   ehealth -- "Repairs issue, logbook" --> bus
   sysh --> health
+  switches <-- "save binding / sync on revision" --> engine
   engine -- "revision + changed room attributes" --> sel
   engine -- "revision + active scene changes" --> scn
   engine -- "shared live status + revision" --> ws
@@ -171,7 +176,7 @@ flowchart TB
 ## Lifecycle and access
 
 HA sets up one config entry. `async_setup_entry` loads the stores, registers the panel and
-card module, starts the engine and forwards the select and scene platforms. WebSocket command
+card module, starts the engine and forwards the select, scene and switch platforms. WebSocket command
 handlers, static paths and the image view are registered once per HA process. On a successful
 unload, the engine stops and the services, sidebar panel and extra card module URL are removed.
 [`test_lifecycle.py`](../tests/test_lifecycle.py) checks the next setup against the same HA instance.
@@ -200,6 +205,8 @@ and raw state out of diagnostics, including dictionary keys. See [SECURITY.md](.
 | `engine_snapshots.py` | `SnapshotsMixin` reserves previews by connection, stores independent bulk Undo revisions and serialises HA scene capture and restore. | room commands, HA scene services |
 | `engine_dynamic.py` | `DynamicScenesMixin`: colour steps, Breathe and Flicker clocks per room, "take turns" staggering, native candle/fire effects. Every step goes out through `engine._send_dynamic` (kind colour / breathe / flicker). | engine state, sender |
 | `engine_controls.py` | `ControlsMixin`: attaches controls (device triggers, raw triggers, event entities, state changes, motion, media) and relay listeners (power return, keep on, keep detached). | engine state, HA triggers |
+| `engine_media.py` | `MediaMixin` filters player inputs, stabilises state changes, arbitrates per room and hands back to music or Auto. | engine_controls, engine_commands |
+| `switch.py` | One `ControlSwitch` per binding ID. Serialised writes update the enabled flag and reload listeners. Config revisions update the entities. | store, engine, dispatcher |
 | `engine_detect.py` | `OutsideChangesMixin`: `_on_light_change` (the light state listener), expectations and grace windows, plain switch-on handling, the settle wait for switch-ons with no HA call, Hue scene recalls, power return of a single bulb, logbook lines. | engine state |
 | `engine_plans.py` | `PlansMixin`: period start times (fixed or sun-based), the next-boundary timer and `_on_boundary`, the twilight tick. | engine state |
 | `engine_shared.py` | Engine constants (timings, colour-mode sets, roles, holds, `DEFAULT_SETTINGS`) and `RoomRuntime`. | engine modules |
@@ -248,7 +255,7 @@ and raw state out of diagnostics, including dictionary keys. See [SECURITY.md](.
   icon, group, photo, all-rooms star, fade-in and colour-change fade) or a plan's periods (trigger, time, offset,
   scene, in order) change. `edited` stays until Restore defaults. Upgrades touch only `default` set and not `edited`.
 - **Runtime store** (key `light_manager.runtime`, in HA backups): `cache` = `runtime` (per room: held scene, last
-  scene, motion flag and binding ID, hold and its end; plus the external lights; written by `engine._persist` on each flush),
+  scene, media owner, motion targets, binding ID, clear time and deadline, hold and its end, plus the external lights; written by `engine._persist` on each flush),
   `last_off` (each light's look when it went off), `ext_looks` (captured Hue/HA scene looks per room, 30 per room),
   `photo_tokens`, `pre_import` / `pre_import_kind` (the one undo slot), `relay_gang_fixes`, `network_health`
   (`networks`: per network its name, learned throttle `rate` with its `date`, baseline `delay` and `call` times;
@@ -259,7 +266,7 @@ and raw state out of diagnostics, including dictionary keys. See [SECURITY.md](.
   (last % sent per light), the throttled networks' waiting steps (`_slots`) and drain timers; `health`
   (`HealthMonitor`: light -> network map, per-network 5-minute measurements and state, pending confirmations); `_calls` (recent HA
   calls by context); `_settling`; `_level` (last % sent per light); `_native_fx`; `_scene_off`; `_room_lights` and
-  `_light_rooms` (rebuilt each reload); `_media_timers`; `_timers` (one-off delayed sends); `button_devices`.
+  `_light_rooms` (rebuilt each reload); `_playback`; `_timers` (one-off delayed sends); `button_devices`.
 - **Entities**: the select entity's state (Auto, a scene name, Manual) and attributes (room name/icon, lights, on,
   active scene, scenes with colours, `kelvin` for whites, and pictures, favourites first) are derived on each update,
   never stored.
@@ -352,6 +359,22 @@ external. A light going off clears its external flag; the room's last light off 
 cleared unless held until released, `gen` bumped, clocks stopped). Entities and panels are notified only on on/off or
 external changes.
 
+**Control ownership.** A media listener reads source attributes as well as player and optional
+power state. Each binding has a `Playback` with a stability timer and a separate return timer.
+The callback checks its revision and each room's manual revision after waiting for config edits.
+Only the owner can release a room. Auto rechecks eligible players, giving TV priority over music.
+An unrelated edit keeps the timers. A restart restores owners and evaluates current player states
+without replaying a playing scene. Stability timers restart from the next observation.
+
+Motion checks darkness only on start. The successful start records targets and an optional absolute
+deadline. The clear delay and the maximum timer both call the same guarded finish path, which
+intersects those targets with current membership. External changes and Off retire individual targets.
+A manual scene or slider retires the entire run. Unload writes runtime before the next setup reads it.
+
+**Brightness.** `scene_adjust` adds the scene's daylight points weighted by `1 - night_weight`
+to the room adjustment. Static commands, twilight, colour steps, Breathe and Flicker use that sum
+before effect scaling and per-light trims. Absolute slider starts still use zero adjustment.
+
 **Dynamic clocks** (`engine_dynamic`): per part, a colour-step interval and a Breathe half-period timer; Flicker gives
 each light of the part its own random clock, whether or not it is on yet (from off, lights report on about a second
 after the apply): a flicker step skips a light that isn't on or was changed by hand and tries again after a gap, so a
@@ -371,7 +394,11 @@ being restored receive no scene command. **Twilight tick**: every 60 s while the
 
 **Network health** (`network_health`, `engine_health`): every call the Sender makes records a send for the light's
 network and runs as a blocking call in a task (call time, error kind); each light whose look changes gets a pending
-confirmation until its expectation's `until`. `_on_light_change` confirms it (our context or the look we sent); the
+confirmation until its expectation's `until`. `_on_light_change` checks the context or reported look.
+For native grouped starts from Off with a requested brightness, each member must report On
+and a level within two units on the 0–255 scale. A still-pending member gets at most one HA
+state refresh after settling. The original command must still own the room. A bridge may
+return cached data. No light command is repeated by this check. The
 10 s tick turns expired ones into misses, decides each network's state from the last minute (errors and dropouts:
 two) against the baseline (ordinary commands while no changing scene ran), moves the throttle (`next_throttle`),
 flags the top changing scenes while strained (fading after 30 min clean), raises or clears the Repairs issue and
@@ -508,6 +535,11 @@ select entities each time the dashboard loads.
   `_closeEditor`, `_queuePreview`; Save/Back and validation in `panel.ts` (`_saveEditor`, `_leaveEditor`, `_editError`).
 
 ## Tests and checks
+- `test_control_priorities.py` covers overlapping players, source changes, unavailable states,
+  delayed actions, native switches, motion deadlines, restart and daylight offsets.
+  `test_member_reports.py` checks synthetic stale and missed reports and a held scene during
+  migration. Initial discovery and unchanged attribute updates are distinct from a new power
+  return or a manual change to known brightness or colour.
 - `tests/` (pytest with `pytest-homeassistant-custom-component`): `test_engine.py` (core flows), `test_storage.py`
   (the two stores, the move from one file, migrations and bookkeeping; `legacy_defaults.py` keeps the old default
   specs the fingerprints come from), `test_network_health.py` (stats, states, throttle and recovery with fake time,

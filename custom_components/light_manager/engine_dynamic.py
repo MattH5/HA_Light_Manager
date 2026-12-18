@@ -266,7 +266,7 @@ class DynamicScenesMixin:
             self._flicker_next(room_id, scene_id, role, entity_id, index, gap)
             return gap
         share = random.uniform(f["low"], f["high"]) / 100  # of the part's adjusted level
-        params: dict[str, Any] = {"brightness_pct": self.level(room_id, float(part.get("brightness", 100)), entity_id, None, share)}
+        params: dict[str, Any] = {"brightness_pct": self.level(room_id, float(part.get("brightness", 100)), entity_id, self.scene_adjust(room_id, scene), share)}
         palette = part.get("palette") if part.get("type") == "dynamic" else None
         if palette and self._modes(entity_id) & COLOR_MODES_RGB:
             interval = max(MIN_DYNAMIC_INTERVAL, float(part.get("interval", 20)))
@@ -298,7 +298,7 @@ class DynamicScenesMixin:
         effect = part.get("effect", "rotate")
         items = []
         # the step carries the current pipeline level too (so twilight follows), unless Breathe owns brightness
-        adjust = None if self.part_breathe(part) else self.room_adjust(room_id)
+        adjust = None if self.part_breathe(part) else self.scene_adjust(room_id, scene)
         for i, entity_id in enumerate(self._part_lights(room_id, scene, role, rgb=True)):
             if effect == "random":
                 colour = random.choice(palette)
@@ -326,7 +326,7 @@ class DynamicScenesMixin:
         low = rt.breath_low[role] = not rt.breath_low.get(role, False)
         half = max(MIN_DYNAMIC_INTERVAL, b["period_s"] / 2)
         items = []
-        adjust = self.room_adjust(room_id)
+        adjust = self.scene_adjust(room_id, scene)
         base = float(part.get("brightness", 100))
         for entity_id in self._part_lights(room_id, scene, role, rgb=False):
             if not self._modes(entity_id) & COLOR_MODES_DIM and self._modes(entity_id):

@@ -52,6 +52,36 @@ For colour parts that specify a fallback white, tunable lamps use that white wit
 - Each room gets a `select.<room>_scene` entity (Auto + scenes) for dashboards and voice.
 - Logbook entries explain why lights changed ("Lounge: Relax (plan: Everyday)", "Study light changed outside Light Manager"), and **Download diagnostics** reports only collection counts. [Read the privacy guidance](../SECURITY.md) before sharing information.
 
+### Control settings
+
+**TV and music.** In Controls, choose TV or music for each player. Set the playing action to a scene.
+For a receiver, enter the exact input names separated by commas, for example `Radio, Bluetooth`.
+Leaving the field empty allows any input. Names ignore case. A missing input cannot match a filter.
+Switching inputs during playback updates the scene even when playback continues.
+
+In shared rooms TV takes priority over music. Choose Auto for idle and off to resume eligible music,
+or return to the room's plan if nothing else is playing. A manual scene or brightness change takes
+priority. Do nothing leaves the current scene alone. Turn off explicitly turns the lights off.
+Existing controls keep their immediate response and share the lower priority until you choose TV.
+
+New controls wait one second on pause and three seconds on idle or off. Playing starts immediately.
+Change each delay under **Wait for a steady player state**. A new state cancels a pending action.
+The separate **Back to Auto** timer starts once a non-playing state is stable. A disconnected player
+has an unknown state. An optional power sensor reading off can confirm shutdown if the player is
+idle or unavailable. A player reporting on counts as idle. Power alone cannot establish playback.
+
+**Motion and doors.** Choose sunset to sunrise, a lux limit or both. A configured lux sensor must
+report a value below the limit. Start conditions never block shutoff, even across sunrise.
+For a door that reports open as on, enable **Turn on when a door closes** to reverse the behaviour.
+With several sensors, all must clear before the clear delay begins. Maximum on-time runs independently
+from the first successful start. Leave it empty to disable it. A manual scene or brightness change
+cancels sensor ownership. An individually adjusted lamp is left alone. For external scenes,
+automatic shutoff needs identifiable members. Check membership before relying on this feature.
+
+**Scene brightness.** In Scenes, open a Light Manager scene and set **Daylight adjustment**.
+For example, +30 takes a 25% scene to 55% during the day before room adjustments and trims.
+The extra points fade to zero through civil twilight. An absolute slider level bypasses both adjustments.
+
 ## Panel
 - **Rooms**: hints for things that need attention, room cards with a one-tap *Auto* and favourite scenes, and a room page with what's on now and next, scenes, the daily plan, linked switches & sensors (with suggestions found in the area) and lights.
 - **Favourite scenes**: stars on the Scenes page make a scene a favourite in all rooms (or the rooms you pick). Stars in a room's scene list are just for that room; drag to set the order on cards. There's no limit; cards scroll or page through them. A room with no favourites shows suggestions.

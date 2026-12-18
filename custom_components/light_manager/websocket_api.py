@@ -105,7 +105,7 @@ BOOKKEEPING_FIELDS = {
 }
 ITEM_SCHEMAS = {
     "scenes": vol.Schema(
-        {**PART_FIELDS, **BOOKKEEPING_FIELDS, vol.Optional("accent"): vol.Any(None, PART_SCHEMA), vol.Optional("main_colour"): vol.Any(None, PART_SCHEMA),
+        {**PART_FIELDS, **BOOKKEEPING_FIELDS, vol.Optional("daylight"): _num(-50, 50), vol.Optional("accent"): vol.Any(None, PART_SCHEMA), vol.Optional("main_colour"): vol.Any(None, PART_SCHEMA),
          vol.Optional("white_only"): vol.Any(None, WHITE_ONLY_SCHEMA)},
         extra=vol.ALLOW_EXTRA,
     ),
@@ -128,7 +128,21 @@ ITEM_SCHEMAS = {
     ),
     "schedules": vol.Schema({vol.Optional("periods"): [PERIOD_SCHEMA], vol.Optional("transition"): _num(0), **BOOKKEEPING_FIELDS},
                             extra=vol.ALLOW_EXTRA),
-    "bindings": vol.Schema({vol.Optional("action"): ACTION_SCHEMA}, extra=vol.ALLOW_EXTRA),
+    "bindings": vol.Schema({
+        vol.Optional("action"): ACTION_SCHEMA, vol.Optional("enabled"): bool,
+        vol.Optional("config"): vol.Schema({
+            vol.Optional("priority"): vol.In(["tv", "music"]),
+            vol.Optional("sources"): [vol.All(str, vol.Length(min=1, max=255))],
+            vol.Optional("power_entity"): vol.Any(None, "", vol.Match(r"^[a-z0-9_]+[.][a-z0-9_]+$")),
+            vol.Optional("delays"): {vol.Optional(group): _num(0, 3600) for group in ("playing", "paused", "idle", "off")},
+            vol.Optional("states"): {str: ACTION_SCHEMA},
+            vol.Optional("return_after"): _num(0, 10080),
+            vol.Optional("night_only"): bool, vol.Optional("inverted"): bool,
+            vol.Optional("max_minutes"): _num(0, 10080),
+            vol.Optional("off_delay"): _num(0, 604800),
+            vol.Optional("lux_below"): _num(0),
+        }, extra=vol.ALLOW_EXTRA),
+    }, extra=vol.ALLOW_EXTRA),
 }
 
 

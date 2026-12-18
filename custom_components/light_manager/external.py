@@ -78,6 +78,18 @@ def _hue_groups(hass: HomeAssistant) -> dict[str, frozenset[str]]:
     return groups
 
 
+def scene_members(hass: HomeAssistant, ref: str) -> frozenset[str]:
+    """Limit automatic shutoff to known HA scene or unambiguous Hue group members."""
+    state = hass.states.get(ref_entity(ref))
+    if not state:
+        return frozenset()
+    name = state.attributes.get("group_name")
+    if isinstance(name, str):
+        return _hue_groups(hass).get(name.casefold(), frozenset())
+    members = state.attributes.get("entity_id")
+    return frozenset(e for e in members if isinstance(e, str)) if isinstance(members, list) else frozenset()
+
+
 def zone_in_room(hass: HomeAssistant, entity_id: str, room_lights: list[str]) -> bool:
     """A starred zone may have changed since discovery."""
     state = hass.states.get(entity_id)

@@ -144,6 +144,11 @@ class Sender:
                 data: dict[str, Any] = {"entity_id": resolve(entity_ids), **params}
                 if transition:
                     data["transition"] = transition
+                # A group service context confirms dispatch, not each lamp's level.
+                for member in set(entity_ids).difference(data["entity_id"]):
+                    exp = self.expect.get(member)
+                    if exp and exp.get("bri") is not None and self.hass.states.is_state(member, STATE_OFF):
+                        exp["group_start"] = True
                 self._fire("turn_on", data, ctx, nid, entity_ids, None)
 
     async def send_off(self, entity_ids: list[str], transition: float | None, ctx: Context) -> None:

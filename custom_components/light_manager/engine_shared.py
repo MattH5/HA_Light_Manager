@@ -68,10 +68,14 @@ class RoomRuntime:
 
     def __init__(self) -> None:
         self.override_scene_id: str | None = None  # manual scene, cleared when room goes off
+        self.manual_revision = 0
         self.media_owner: str | None = None
         self.motion_request: object | None = None
         self.motion_cleared: float | None = None
         self.motion_binding: str | None = None
+        self.motion_deadline: float | None = None  # epoch seconds, survives restarts
+        self.motion_limit_cancel: CALLBACK_TYPE | None = None
+        self.motion_targets: set[str] | None = None  # None only for legacy runtime snapshots
         self.motion_on = False  # lights were turned on by a motion binding
         self.motion_off_cancel: CALLBACK_TYPE | None = None
         self.last_scene_id: str | None = None

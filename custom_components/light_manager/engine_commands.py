@@ -73,6 +73,9 @@ class RoomCommandsMixin:
         """Off, disable and the last observed Off also retire motion ownership."""
         rt = self._begin_command(room_id).runtime
         self._cancel_motion(rt)
+        rt.media_owner = None
+        rt.adjusted = False
+        rt.manual_revision += 1
         return rt
 
     def current_targets(self, room_ids: list[str]) -> Iterator[tuple[str, RoomRuntime]]:
@@ -109,6 +112,8 @@ class RoomCommandsMixin:
                        reason: str | None, media_owner: str | None = None) -> None:
         respect = not explicit
         if explicit:
+            rt.manual_revision += 1
+            self._cancel_motion(rt)
             self.clear_external(room_id)
             rt.media_owner = None
         if kind == ACTION_ON:
@@ -133,6 +138,7 @@ class RoomCommandsMixin:
             else:
                 self._cancel_hold(rt)
                 rt.override_scene_id = action.get("scene_id")
+                self._cancel_motion(rt)
                 rt.media_owner = media_owner
                 rt.hold = action.get("hold", HOLD_UNTIL_OFF)
                 await self.async_apply_scene(room_id, action.get("scene_id"), respect_external=True, reason=reason)
@@ -140,6 +146,7 @@ class RoomCommandsMixin:
             if explicit:
                 await self.async_set_override(room_id, None, reason=reason)
             else:
+                self._invalidate_command(rt)  # retire any media start still waiting for a relay
                 self._cancel_hold(rt)
                 rt.override_scene_id = None
                 rt.hold = HOLD_UNTIL_OFF

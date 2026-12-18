@@ -82,7 +82,7 @@ class PlansMixin:
             if nxt and (nxt - dt_util.now()).total_seconds() < PLAN_SOON:
                 return 0
         stepping = self._dynamic_parts(scene)
-        adjust = self.room_adjust(room_id)
+        adjust = self.scene_adjust(room_id, scene)
         items: list[tuple[str, dict[str, Any]]] = []
         for entity_id in self.room_lights(room_id):
             st = self.hass.states.get(entity_id)

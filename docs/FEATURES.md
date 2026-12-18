@@ -98,7 +98,16 @@ one of the other six plans, which use fixed times.
 
 Controls connect your switches, remotes, motion and door sensors and media players to rooms without writing
 automations. A button can toggle a room, cycle scenes or dim. A door sensor can turn a room on and off after a delay.
-Each scene is also an entity, so your own automations can still use them.
+If a door sensor sticks, a maximum on-time can still turn the lights off. You can also have a door turn
+the lights on when it closes. Choose sunset to sunrise, a lux limit or both to avoid lighting a bright room.
+
+If your receiver plays both music and TV audio, pick the inputs that should start your music scene.
+Set TV to take priority in shared rooms. With Auto selected for when TV stops, your music scene
+returns if the music is still playing. For a brighter daytime TV scene, open the scene and set
+**Daylight adjustment**. The extra brightness fades out at dusk.
+
+Each control has a switch you can put on a dashboard. Each scene is also an entity, so your own
+automations can still use them. See the [control settings](REFERENCE.md#control-settings).
 
 ## Settings
 

@@ -2,7 +2,7 @@
 and the relay listeners for power return and keep-on.
 
 Everything here is attached by LightManagerEngine._async_reload into engine._unsubs and torn down on the next reload
-or unload; media return timers live in engine._media_timers so they survive reloads.
+or unload; media return timers live in engine._playback so they survive reloads.
 
 Mixed into LightManagerEngine (engine.py): it uses the engine's state (hass, store, runtime, external, ...)
 and helpers.
@@ -23,7 +23,6 @@ from homeassistant.helpers.event import async_call_later, async_track_state_chan
 from homeassistant.helpers.trigger import async_initialize_triggers, async_validate_trigger_config
 
 from .const import (
-    ACTION_NONE,
     ACTION_TOGGLE,
     KIND_DEVICE,
     KIND_EVENT,
@@ -34,7 +33,8 @@ from .const import (
     DOMAIN,
     RELAY_KEEP_ON,
 )
-from .engine_shared import MEDIA_GROUPS, RoomRuntime
+from .engine_shared import RoomRuntime
+from .external import is_ref, scene_members
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -194,6 +194,10 @@ class ControlsMixin:
         if rt.motion_off_cancel:
             rt.motion_off_cancel()
             rt.motion_off_cancel = None
+        if rt.motion_limit_cancel:
+            rt.motion_limit_cancel()
+            rt.motion_limit_cancel = None
+        rt.motion_deadline = rt.motion_targets = None
         rt.motion_on = False
         rt.motion_request = rt.motion_cleared = rt.motion_binding = None
 
@@ -207,12 +211,13 @@ class ControlsMixin:
         for bid, previous in self._control_config.items():
             if current.get(bid) == previous:
                 continue
-            timer = self._media_timers.pop(bid, None)
-            if timer and timer["cancel"]:
-                timer["cancel"]()
+            timer = self._playback.pop(bid, None)
+            if timer:
+                timer.cancel()
             for rt in self.runtime.values():
                 if rt.media_owner == bid:
-                    rt.media_owner = None
+                    self._invalidate_command(rt)
+                    rt.media_owner = rt.override_scene_id = None
                 if rt.motion_binding == bid:
                     if rt.motion_request is not None:
                         self._invalidate_command(rt)
@@ -220,6 +225,9 @@ class ControlsMixin:
         # Older runtime snapshots stored only the motion flag. Adopt the first matching
         # control once, so closing a door after an upgrade still turns its lights off.
         for rid, rt in self.runtime.items():
+            if rt.media_owner and (rt.media_owner not in current or rid not in current[rt.media_owner][1]
+                                   or current[rt.media_owner][0]["kind"] != KIND_MEDIA):
+                rt.media_owner = None
             if not rt.motion_on:
                 continue
             owners = [bid for bid, (binding, targets) in current.items()
@@ -230,68 +238,27 @@ class ControlsMixin:
                 self._cancel_motion(rt)
         self._control_config = deepcopy(current)
 
-    def _attach_media(self, binding: dict[str, Any], rooms: list[str]) -> None:
-        cfg = binding.get("config", {})
-        state_actions: dict[str, dict[str, Any]] = cfg.get("states", {})
-        only_if_on = cfg.get("only_if_on", True)
-        return_after = float(cfg.get("return_after") or 0) * 60  # minutes -> seconds
-        reason = f"{binding.get('name') or 'media'}"
-        source = self._control_source(binding)
-        # Survives config reloads (saving anything reloads listeners).
-        timer = self._media_timers.setdefault(binding["id"], {"cancel": None})
-
-        def cancel_timer() -> None:
-            if timer["cancel"]:
-                timer["cancel"]()
-                timer["cancel"] = None
-
-        @callback
-        def back_to_plan(_: datetime) -> None:
-            timer["cancel"] = None
-            for r in rooms:
-                rt = self.runtime.get(r)
-                if rt and rt.media_owner == binding["id"] and self.room_enabled(r):
-                    self._spawn(self.async_release(r, f"{reason} stopped"))
-
-
-        @callback
-        def on_state(event: Event) -> None:
-            old, new = event.data.get("old_state"), event.data.get("new_state")
-            if not new:
-                return
-            new_group = MEDIA_GROUPS.get(new.state)
-            old_group = MEDIA_GROUPS.get(old.state) if old else None
-            if not new_group or new_group == old_group:
-                return
-            if new_group == "playing":
-                cancel_timer()
-            elif return_after and not timer["cancel"]:
-                timer["cancel"] = async_call_later(self.hass, return_after, back_to_plan)
-            action = state_actions.get(new_group)
-            if not action or action.get("type", ACTION_NONE) == ACTION_NONE:
-                return
-            targets = [r for r in rooms if self.room_is_on(r)] if only_if_on else rooms
-            if targets:
-                self._spawn(self.async_run_action(targets, action, explicit=False, reason=f"{reason} {new_group}",
-                                                  source=source, media_owner=binding["id"]))
-
-        if cfg.get("entity_id"):
-            self._unsubs.append(async_track_state_change_event(self.hass, [cfg["entity_id"]], on_state))
-
-    async def _motion_room_off(self, room_id: str, reason: str, source: str) -> None:
+    async def _motion_room_off(self, room_id: str, reason: str, source: str, targets: set[str] | None) -> None:
         was_on = self.room_is_on(room_id)
-        await self.async_room_off(room_id, respect_external=True, reason=reason)
+        await self.async_room_off(room_id, respect_external=True, reason=reason, targets=targets)
         self._log_control_change(room_id, source, was_on, None)
 
-    def _lux_ok(self, cfg: dict[str, Any]) -> bool:
+    def _dark_enough(self, cfg: dict[str, Any]) -> bool:
+        if cfg.get("night_only"):
+            sun = self.hass.states.get("sun.sun")
+            if sun and sun.state in ("above_horizon", "below_horizon"):
+                if sun.state != "below_horizon":
+                    return False
+            elif (elevation := self.sun_elevation()) is None or elevation >= 0:
+                return False
         lux_entity, lux_below = cfg.get("lux_entity"), cfg.get("lux_below")
         if not lux_entity or lux_below in (None, ""):
             return True
         state = self.hass.states.get(lux_entity)
         try:
             return float(state.state) < float(lux_below)  # type: ignore[union-attr]
-        except (AttributeError, ValueError):
-            return True
+        except (AttributeError, ValueError, TypeError):
+            return False
 
     def _attach_motion(self, binding: dict[str, Any], rooms: list[str]) -> None:
         cfg = binding.get("config", {})
@@ -300,25 +267,50 @@ class ControlsMixin:
         action = binding.get("action", {})
         source = self._control_source(binding)
 
-        def any_motion() -> bool:
-            return any((s := self.hass.states.get(e)) and s.state == STATE_ON for e in entities)
+        active, clear = (STATE_OFF, STATE_ON) if cfg.get("inverted") else (STATE_ON, STATE_OFF)
+        maximum = float(cfg.get("max_minutes") or 0) * 60
+
+        def all_clear() -> bool:
+            return all(self.hass.states.is_state(e, clear) for e in entities)
+
+        def finish(room_id: str, rt: RoomRuntime, reason: str) -> None:
+            if (self.runtime.get(room_id) is not rt or not rt.motion_on or not self.room_enabled(room_id)
+                    or rt.motion_binding != binding["id"]):
+                return
+            targets = rt.motion_targets
+            self._cancel_motion(rt)
+            if targets is None or targets.intersection(self.room_lights(room_id)):
+                self._spawn(self._motion_room_off(room_id, f"{source} {reason}", source, targets))
+            self._notify()
+
+        def arm_limit(room_id: str, rt: RoomRuntime) -> None:
+            if not maximum or rt.motion_limit_cancel:
+                return
+            if rt.motion_deadline is None:
+                rt.motion_deadline = time.time() + maximum
+
+            @callback
+            def expire(_: datetime) -> None:
+                rt.motion_limit_cancel = None
+                finish(room_id, rt, "time limit")
+
+            rt.motion_limit_cancel = async_call_later(self.hass, max(0, rt.motion_deadline - time.time()), expire)
 
         def schedule_off(room_id: str, rt: RoomRuntime) -> None:
             if rt.motion_off_cancel:
                 rt.motion_off_cancel()
             if rt.motion_cleared is None:
-                rt.motion_cleared = time.monotonic()
-            remaining = max(0.0, off_delay - (time.monotonic() - rt.motion_cleared))
+                rt.motion_cleared = time.time()
+            remaining = max(0.0, off_delay - (time.time() - rt.motion_cleared))
 
             @callback
             def fire(_: datetime) -> None:
                 rt.motion_off_cancel = None
-                if (self.runtime.get(room_id) is rt and rt.motion_on and self.room_enabled(room_id)
-                        and rt.motion_binding == binding["id"] and not any_motion()):
-                    self._cancel_motion(rt)
-                    self._spawn(self._motion_room_off(room_id, f"{binding.get('name') or 'motion'} cleared", source))
+                if all_clear():
+                    finish(room_id, rt, "cleared")
 
             rt.motion_off_cancel = async_call_later(self.hass, remaining, fire)
+            self._notify()
 
         async def motion_on(room_id: str, rt: RoomRuntime) -> None:
             if rt.motion_binding not in (None, binding["id"]):
@@ -327,20 +319,34 @@ class ControlsMixin:
                 rt.motion_off_cancel()
                 rt.motion_off_cancel = None
             rt.motion_cleared = None
-            if rt.motion_request is not None or self.room_is_on(room_id) or not self._lux_ok(cfg):
+            if rt.motion_on:
+                self._notify()
+                return
+            if (rt.motion_request is not None or self.room_is_on(room_id) or self._turning_on(room_id)
+                    or not self._dark_enough(cfg)):
                 return
             last = rt.last_scene_id
             request = rt.motion_request = object()
             rt.motion_binding = binding["id"]
             try:
+                scene_id = self.usable_scene(room_id, action.get("scene_id")) or self.current_scene_id(room_id)
+                targets: set[str] = set()
+                if is_ref(scene_id):
+                    # HA scenes can target a subset. Hue scenes can omit their member list.
+                    members = scene_members(self.hass, scene_id)
+                    targets.update(e for e in self.room_lights(room_id)
+                                   if e in members and self.hass.states.is_state(e, STATE_OFF))
                 applied = await self.async_apply_scene(
-                    room_id, self.usable_scene(room_id, action.get("scene_id")) or self.current_scene_id(room_id),
+                    room_id, scene_id, respect_external=True, started=targets,
                     fade=action.get("fade"), reason=binding.get("name") or "motion",
                 )
                 if applied and rt.motion_request is request:
                     rt.motion_on = True
+                    rt.motion_targets = targets
+                    arm_limit(room_id, rt)
+                    self._notify()
                     self._log_control_change(room_id, source, False, last)
-                    if not any_motion():
+                    if all_clear():
                         schedule_off(room_id, rt)
             finally:
                 if rt.motion_request is request:
@@ -355,7 +361,7 @@ class ControlsMixin:
                 if rt is None or rt.motion_binding != binding["id"]:
                     continue
                 if rt.motion_request is not None:
-                    rt.motion_cleared = time.monotonic()
+                    rt.motion_cleared = time.time()
                 elif rt.motion_on:
                     schedule_off(room_id, rt)
 
@@ -364,13 +370,24 @@ class ControlsMixin:
             new = event.data.get("new_state")
             if not new:
                 return
-            if new.state == STATE_ON:
+            old = event.data.get("old_state")
+            if old and old.state == new.state:
+                return  # sensor metadata must not restart a timed-out run
+            if new.state == active and (not cfg.get("inverted") or (old and old.state == clear)):
                 # Start each room immediately. A slow relay in one room must not hide
                 # the clear event from another room on the same sensor.
                 for room_id, rt in self.current_targets(rooms):
                     self._spawn(motion_on(room_id, rt))
-            elif new.state == STATE_OFF and not any_motion():
+            elif new.state == clear and all_clear():
                 motion_off()
 
         if entities:
+            for rid in rooms:
+                rt = self.runtime[rid]
+                if rt.motion_on and rt.motion_binding == binding["id"]:
+                    arm_limit(rid, rt)
+                    if all_clear() and not rt.motion_off_cancel:
+                        schedule_off(rid, rt)
+                    elif any(self.hass.states.is_state(e, active) for e in entities):
+                        rt.motion_cleared = None
             self._unsubs.append(async_track_state_change_event(self.hass, entities, on_state))

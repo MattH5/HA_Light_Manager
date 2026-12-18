@@ -32,7 +32,7 @@ from .engine import LightManagerEngine
 from .engine_shared import HOLD_DURATION, HOLD_UNTIL_OFF, HOLDS
 from .store import LightManagerStore
 
-PLATFORMS = [Platform.SELECT, Platform.SCENE]
+PLATFORMS = [Platform.SELECT, Platform.SCENE, Platform.SWITCH]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 SERVICE_RUN = "run_action"

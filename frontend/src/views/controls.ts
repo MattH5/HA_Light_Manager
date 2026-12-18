@@ -210,7 +210,7 @@ export class ControlsView extends View {
     const parts = this._summaryParts(b);
     const kinds = KINDS.filter((k) => this._advKinds || ["device", "motion", "media", "state"].includes(k.id) || b.kind === k.id);
     const freshConfig = (kind: BindingKind) => kind === "motion" ? { entities: [], off_delay: 120 }
-      : kind === "media" ? { only_if_on: true, states: { playing: { type: "none" }, paused: { type: "none" }, idle: { type: "auto" }, off: { type: "auto" } } } : {};
+      : kind === "media" ? this._mediaDefaults() : {};
     return html`
       <input class="fieldbig" type="text" aria-label="Name" placeholder=${this.s._edit?.isNew ? "Name (filled in from the device)" : "Name"} .value=${b.name}
         @input=${(e: any) => this.s._patch({ name: e.target.value })} />
@@ -453,15 +453,36 @@ export class ControlsView extends View {
       : "Hue and Home Assistant scenes are listed once they're starred in the room's scene list."}</div>`;
   }
 
+  _mediaDefaults() {
+    return {
+      only_if_on: true, priority: "tv",
+      delays: { playing: 0, paused: 1, idle: 3, off: 3 },
+      states: { playing: { type: "none" }, paused: { type: "none" }, idle: { type: "auto" }, off: { type: "auto" } },
+    };
+  }
+
   _mediaEditor(b: Binding, setCfg: (p: any) => void) {
     const c = b.config;
     const states = c.states || {};
+    const inputs = this.hass.states[c.entity_id]?.attributes?.source_list;
     const setState = (id: string, v: string) => {
       const a = v.startsWith("scene:") ? { type: "scene", scene_id: v.slice(6) } : { type: v };
       setCfg({ states: { ...states, [id]: a } });
     };
     const val = (a: any) => (!a ? "none" : a.type === "scene" ? `scene:${a.scene_id}` : a.type);
     return html`<div class="glist">
+      <div class="rowi"><div class="txt"><div class="name">Player priority</div>
+        <div class="sub">TV takes over from music. Manual changes come first.</div></div>
+        <div class="rowsel"><select aria-label="Player priority" @change=${(e: any) => setCfg({ priority: e.target.value })}>
+          <option value="tv" ?selected=${c.priority === "tv"}>TV</option>
+          <option value="music" ?selected=${c.priority !== "tv"}>Music</option>
+        </select></div></div>
+      <div class="rowbody">
+        <label class="small">Only on these inputs
+          <input type="text" class="field" placeholder="Any input" .value=${(c.sources || []).join(", ")}
+            @change=${(e: any) => setCfg({ sources: e.target.value.split(",").map((v: string) => v.trim()).filter(Boolean) })} /></label>
+        <div class="muted small">Separate input names with commas. ${Array.isArray(inputs) ? inputs.join(", ") : ""}</div>
+      </div>
       ${MEDIA_STATES.map((m) => html`<div class="rowi"><span class="ic"><ha-icon icon=${m.icon}></ha-icon></span><div class="txt"><div class="name">${m.label}</div></div>
         <div class="rowsel"><select aria-label=${m.label} @change=${(e: any) => setState(m.id, e.target.value)}>
           <option value="none" ?selected=${val(states[m.id]) === "none"}>Do nothing</option>
@@ -470,6 +491,17 @@ export class ControlsView extends View {
           <optgroup label="Scene">${this.s.scenes.map((s) => html`<option value="scene:${s.id}" ?selected=${val(states[m.id]) === `scene:${s.id}`}>${s.name}${s.type === "dynamic" ? " ✦" : ""}</option>`)}</optgroup>
           ${this.s._extOptions(this.s._extForRooms(b.rooms), val(states[m.id]), "scene:")}
         </select></div></div>`)}
+      <details class="rowbody"><summary>Wait for a steady player state</summary>
+        <div class="muted small">Skip brief pauses or stops. Zero acts straight away.</div>
+        ${MEDIA_STATES.map((m) => html`<label class="rowi"><span class="txt">${m.label}</span>
+          <input class="rowin" type="number" min="0" max="3600" step="0.5" aria-label="${m.label} delay"
+            .value=${String(c.delays?.[m.id] ?? 0)} @change=${(e: any) => setCfg({ delays: { ...c.delays, [m.id]: Math.min(3600, Math.max(0, Number(e.target.value))) } })} /> s</label>`)}
+      </details>
+      <details class="rowbody" ?open=${!!c.power_entity}><summary>TV power sensor (optional)</summary>
+        <div class="muted small">An off reading can confirm the TV stopped if the player is idle or disconnected. Power on alone won’t start a scene.</div>
+        <lm-entity-picker .hass=${this.hass} .domains=${["binary_sensor", "switch", "input_boolean", "media_player"]}
+          .value=${c.power_entity} @value-changed=${(e: any) => setCfg({ power_entity: e.detail.value || undefined })}></lm-entity-picker>
+      </details>
       <div class="rowi"><div class="txt"><div class="name">Only when the lights are on</div><div class="sub">Leaves the room alone while it's off</div></div>
         <button class="sw" aria-pressed=${c.only_if_on !== false ? "true" : "false"} aria-label="Only when the lights are on" @click=${() => setCfg({ only_if_on: c.only_if_on === false })}><span></span></button></div>
       <div class="rowi"><div class="txt"><div class="name">Back to Auto after it stops for</div><div class="sub">Lights you've changed by hand are left alone</div></div>
@@ -482,13 +514,24 @@ export class ControlsView extends View {
     const c = b.config;
     const lux = !!c.lux_entity || this.s._scenePart === "lux";
     return html`<div class="glist">
-      <div class="rowi"><div class="txt"><div class="name">Scene when motion turns lights on</div></div>
+      <div class="rowi"><div class="txt"><div class="name">Scene when the sensor turns lights on</div></div>
         <div class="rowsel">${this.s._sceneSelect(b.action.scene_id, (v) => setAct({ type: "on", scene_id: v }), "Auto", b.rooms)}</div></div>
-      <div class="rowi"><div class="txt"><div class="name">Turn off after clear for</div><div class="sub">Lights switched on by hand are never turned off by this sensor</div></div>
+      <div class="rowi"><div class="txt"><div class="name">Turn on when a door closes</div>
+        <div class="sub">Start the off delay when it opens again</div></div>
+        <button class="sw" aria-pressed=${String(!!c.inverted)} aria-label="Turn on when a door closes"
+          @click=${() => setCfg({ inverted: !c.inverted })}><span></span></button></div>
+      <div class="rowi"><div class="txt"><div class="name">${c.inverted ? "Turn off after open for" : "Turn off after clear for"}</div><div class="sub">Lights switched on by hand are never turned off by this sensor</div></div>
         <input class="rowin" type="number" min="0" step="1" aria-label="Seconds" .value=${String(c.off_delay ?? 120)}
           @change=${(e: any) => { const v = Math.max(0, Number(e.target.value) || 0); e.target.value = String(v); setCfg({ off_delay: v }); }} /><span class="val">s</span></div>
-      <div class="rowi"><div class="txt"><div class="name">Only when it's dark</div><div class="sub">Uses an illuminance sensor</div></div>
-        <button class="sw" aria-pressed=${lux ? "true" : "false"} aria-label="Only when it's dark"
+      <div class="rowi"><div class="txt"><div class="name">Maximum on-time</div><div class="sub">Even if the sensor stays active</div></div>
+        <input class="rowin" type="number" min="0" max="10080" placeholder="None" aria-label="Maximum on-time"
+          .value=${c.max_minutes ? String(c.max_minutes) : ""} @change=${(e: any) => setCfg({ max_minutes: Math.min(10080, Math.max(0, Number(e.target.value))) || undefined })} /> min</div>
+      <div class="rowi"><div class="txt"><div class="name">Sunset to sunrise only</div>
+        <div class="sub">If you also set a lux limit, both must match to turn on</div></div>
+        <button class="sw" aria-pressed=${String(!!c.night_only)} aria-label="Sunset to sunrise only"
+          @click=${() => setCfg({ night_only: !c.night_only })}><span></span></button></div>
+      <div class="rowi"><div class="txt"><div class="name">Only below a lux limit</div><div class="sub">Uses an illuminance sensor</div></div>
+        <button class="sw" aria-pressed=${lux ? "true" : "false"} aria-label="Only below a lux limit"
           @click=${() => { if (lux) { this.s._scenePart = undefined; setCfg({ lux_entity: undefined, lux_below: undefined }); } else this.s._scenePart = "lux"; }}><span></span></button></div>
       ${lux ? html`<div class="rowbody">
         <lm-entity-picker .hass=${this.hass} .domains=${["sensor"]} .filter=${(e: string) => this.hass.states[e]?.attributes?.device_class === "illuminance"}
@@ -509,6 +552,7 @@ export class ControlsView extends View {
     if (b.kind === "device" && !c.trigger) return c._device_id ? "Pick which button press to use" : "Pick a device and press type";
     if (!b.rooms.length) return "Pick at least one room";
     if ((b.kind === "event" || b.kind === "state" || b.kind === "media") && !c.entity_id) return "Pick an entity";
+    if (b.kind === "motion" && (c.lux_entity || this.s._scenePart === "lux") && (!c.lux_entity || c.lux_below == null || c.lux_below < 0)) return "Pick an illuminance sensor and set a lux limit";
     if (b.kind === "motion" && !(c.entities || []).length) return "Pick a motion sensor";
     if (b.action.type === "scene" && !b.action.scene_id && b.kind !== "motion" && b.kind !== "media") return "Pick a scene";
     return null;

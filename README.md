@@ -19,7 +19,7 @@ Set up and control your lights from the Home Assistant sidebar, one room at a ti
 
 ## Try it in one room
 
-Version 1.0.0 is still in testing. Pick a room with lights already assigned to it in Home Assistant.
+Version 1.1.0 is still in testing. Pick a room with lights already assigned to it in Home Assistant.
 
 1. Open **Light Manager** in the Home Assistant sidebar. In **Rooms**, find a room under **Your areas** and tap **Set up**.
 2. Tick the lights you want to use and choose the suggested plan or pick another one.

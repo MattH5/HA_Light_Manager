@@ -27,6 +27,7 @@ export interface Scene {
   color_temp_kelvin?: number;
   rgb_color?: [number, number, number];
   transition?: number;
+  daylight?: number;
   accent?: Partial<Scene> | null;
   /** What colour-capable MAIN lights show; white-only main lights keep the white main part. */
   main_colour?: Partial<Scene> | null;

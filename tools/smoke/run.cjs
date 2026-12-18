@@ -155,6 +155,22 @@ const panel = () => document.querySelector('light-manager-panel');
       ['control-pending', () => { const p = document.querySelector('light-manager-panel'); p.store._patch({ config: { _device_id: 'dev1' } }); p.views.controls._moreTrig = true; }],
       // s5: control editor page for a motion sensor (rows), and a new control with nothing picked
       ['control-motion', () => { const p = document.querySelector('light-manager-panel'); p.store._closeEditor(); p.store._open('bindings', p.store._config.bindings.b2); }],
+      ['control-media', async () => {
+        const p = document.querySelector('light-manager-panel');
+        p.store._closeEditor();
+        p.store._open('bindings', p.store._config.bindings.b3);
+        await p.updateComplete;
+        const input = p.shadowRoot.querySelector('input[placeholder="Any input"]');
+        input.value = 'Streaming, Radio';
+        input.dispatchEvent(new Event('change'));
+        await p.updateComplete;
+        const delay = p.shadowRoot.querySelector('[aria-label="Paused delay"]');
+        delay.closest('details').open = true;
+        delay.value = '1';
+        delay.dispatchEvent(new Event('change'));
+        const cfg = p.store._edit.item.config;
+        if (cfg.sources.join('|') !== 'Streaming|Radio' || cfg.delays.paused !== 1) throw new Error('media settings');
+      }],
       ['control-new', () => { const p = document.querySelector('light-manager-panel'); p.store._closeEditor(); p.views.controls._newBinding([]); }],
       // starred Hue/HA scenes in a control's scene pickers; a control using one that's gone gets the Fix hint
       ['control-hue', async () => { const p = document.querySelector('light-manager-panel'); p.store._closeEditor();
