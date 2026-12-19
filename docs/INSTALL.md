@@ -1,6 +1,6 @@
-# Install Light Manager for testing
+# Install Light Manager
 
-Use a test installation of Home Assistant **2025.1 or later**. You’ll need administrator access and a way to copy files into the Home Assistant configuration folder. Ask the person who manages Home Assistant to help with this part if needed.
+This 1.1.0 build is a private release candidate. Use a test installation of Home Assistant **2025.1 or later**. You’ll need administrator access and a way to copy files into the Home Assistant configuration folder. Ask the person who manages Home Assistant to help with this part if needed.
 
 ## Before you start
 
@@ -9,11 +9,27 @@ Use a test installation of Home Assistant **2025.1 or later**. You’ll need adm
 
 ## Copy the integration
 
-1. Open the [Light Manager repository](https://github.com/MattH5/HA_Light_Manager) and select **Code → Download ZIP**. During private testing, you need access to the repository.
+1. For private testing, use the verified **light-manager-1.1.0.zip** for the candidate, or download the matching commit from the [repository](https://github.com/MattH5/HA_Light_Manager). You need repository access. The source archive has one extra folder at the top.
 2. Unzip the download. Inside it, open **custom_components** and find the **light_manager** folder.
 3. Find the folder containing your Home Assistant **configuration.yaml** file. Open **custom_components** there, or create it if it’s missing.
 4. Copy the **light_manager** folder into it. Leave any other integrations in place. Check that the result contains `custom_components/light_manager/manifest.json`. You don’t need to edit any files or install the dashboard cards separately.
 5. Restart Home Assistant. Go to **Settings → Devices & services → Add integration**, search for **Light Manager** and follow the prompts.
+
+## Upgrade an existing installation
+
+Back up first. Keep a copy of the old integration folder outside `custom_components`.
+Replace the entire `light_manager` folder, including its `frontend/chunks` folder. Leave your other
+integrations and Home Assistant storage alone. Restart, refresh the browser and check the version
+in Light Manager settings. Check your rooms, plans, favourites and controls before trying a scene.
+If you already had a private 1.1.0 build, compare the archive checksum too. The version alone
+cannot distinguish two candidates.
+
+## HACS availability
+
+Use the manual steps while the repository is private. HACS requires a public repository.
+After publication and a verified HACS test, the [custom repository](https://www.hacs.xyz/docs/faq/custom_repositories/)
+type is **Integration** and the repository URL is `https://github.com/MattH5/HA_Light_Manager`.
+This is separate from listing in the default HACS catalogue.
 
 ## Choose your first room
 

@@ -173,11 +173,11 @@ class SceneImageView(HomeAssistantView):
         if path:
             token = photo_token(self.hass, scene_id)
             given = request.query.get("token", "")
-            if not request.get(KEY_AUTHENTICATED) and not (token and hmac.compare_digest(given, token)):
+            if not request.get(KEY_AUTHENTICATED) and not (token and given.isascii() and hmac.compare_digest(given, token)):
                 return web.Response(status=403)
             body = await self.hass.async_add_executor_job(path.read_bytes)
             ctype = next(t for t, e in TYPES.items() if path.suffix == f".{e}")
-            return web.Response(body=body, content_type=ctype, headers={**headers, "Cache-Control": "private, max-age=86400"})
+            return web.Response(body=body, content_type=ctype, headers={**headers, "Cache-Control": "private, no-store"})
         return web.Response(text=swatch_svg(scene), content_type="image/svg+xml", headers=headers)
 
 

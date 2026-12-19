@@ -71,6 +71,7 @@ class ControlSwitch(SwitchEntity):
             binding = self._data.store.get("bindings", self._bid)
             if not binding or self.is_on == enabled:
                 return
+            await self._data.engine.async_check_control(self._context, binding.get("rooms", []))
             await self._data.store.async_upsert("bindings", {**binding, "enabled": enabled})
             await self._data.engine.async_reload()
 

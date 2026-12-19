@@ -13,7 +13,8 @@ Use this map to follow one change from the panel or a control to the lights and 
 
 1. A dashboard card calls `light_manager.run_action` through `__init__.py`. The admin panel
    uses `ws_run` in `websocket_api.py`. A linked switch enters through `engine_controls.py`.
-2. `engine_commands.async_run_action` orders the work. A replacement command invalidates
+2. `engine_commands.async_check_control` checks the user's entity permissions before dispatch.
+   `engine_commands.async_run_action` orders the work. A replacement command invalidates
    earlier work for that room. A relay wait must finish with the same command still current.
 3. `engine.async_apply_scene` chooses eligible bulbs and roles. `light_logic.py` calculates
    final levels and colour parameters. The engine records per-bulb expectations.
@@ -70,7 +71,7 @@ flowchart TB
 
   subgraph ENG["Engine (runtime)"]
     engine["engine.py<br/>lifecycle, rooms, apply,<br/>holds, status"]
-    commands["engine_commands.py<br/>actions, room ownership,<br/>cancellation and retries"]
+    commands["engine_commands.py<br/>control permissions, room ownership,<br/>cancellation and retries"]
     snapshots["engine_snapshots.py<br/>preview owner, Undo revision,<br/>snapshot lock"]
     dyn["engine_dynamic.py<br/>colour / Breathe / Flicker clocks<br/>indexed Flicker targets"]
     ctl["engine_controls.py<br/>bindings, relay listeners<br/>motion targets and deadlines"]
@@ -181,7 +182,10 @@ handlers, static paths and the image view are registered once per HA process. On
 unload, the engine stops and the services, sidebar panel and extra card module URL are removed.
 [`test_lifecycle.py`](../tests/test_lifecycle.py) checks the next setup against the same HA instance.
 
-The sidebar and Light Manager WebSocket commands require an administrator. Dashboard cards
+The sidebar and Light Manager WebSocket commands require an administrator.
+Dashboard service calls and native select, scene and control switch actions check the initiating
+user's access to room lights, relays and relevant external scene references. Individual resume
+checks only the requested lamps. Timers and system calls can have no initiating user. Dashboard cards
 read entity attributes and use HA actions. Treat the contents of attributes, including photo
 URLs, as visible to users who can read those entities. Generated swatches are public. Uploaded
 photos require authentication or the current photo token. Configuration exports contain the
@@ -535,6 +539,9 @@ select entities each time the dashboard loads.
   `_closeEditor`, `_queuePreview`; Save/Back and validation in `panel.ts` (`_saveEditor`, `_leaveEditor`, `_editError`).
 
 ## Tests and checks
+- `test_release_access.py` checks restricted and permitted actions and the private photo response.
+  `test_release_metadata.py` checks version, icons, licence copies, layout and links.
+  `tools/build_release.py` packages only reviewed files from the committed integration tree.
 - `test_control_priorities.py` covers overlapping players, source changes, unavailable states,
   delayed actions, native switches, motion deadlines, restart and daylight offsets.
   `test_member_reports.py` checks synthetic stale and missed reports and a held scene during

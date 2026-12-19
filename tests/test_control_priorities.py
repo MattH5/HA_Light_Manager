@@ -280,3 +280,20 @@ async def test_media_auto_during_relay_wait_does_not_wake_room(hass):
             gate.release.set()
         await hass.async_block_till_done()
     assert not calls and data.engine.runtime["a"].media_owner is None
+
+
+@pytest.mark.parametrize("unusable", ["off", "deleted"])
+async def test_handover_only_resumes_a_usable_playing_scene(hass, unusable):
+    data, calls, _ = await players(hass)
+    await change(hass, "media_player.tv", "playing")
+    music = data.store.get("bindings", "music")
+    action = {"type": "off"} if unusable == "off" else {"type": "scene", "scene_id": "gone"}
+    cfg = {**music["config"], "states": {"playing": action}}
+    await add(data, "bindings", {**music, "rooms": ["a"], "config": cfg})
+    off = async_mock_service(hass, "light", "turn_off")
+    await change(hass, "media_player.music", "playing", source="Radio")
+    assert data.engine.runtime["a"].media_owner == "tv"
+    await change(hass, "media_player.tv", "idle")
+    assert not off
+    assert data.engine.runtime["a"].override_scene_id is None
+    assert calls[-1].data["brightness_pct"] == 30

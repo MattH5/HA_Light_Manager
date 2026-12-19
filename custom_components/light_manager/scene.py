@@ -148,6 +148,7 @@ class RoomScene(Scene):
         }
 
     async def async_activate(self, **kwargs: Any) -> None:
+        await self._data.engine.async_check_control(self._context, [self.room_id])
         await self._data.engine.async_set_override(
             self.room_id, self.scene_id, fade=kwargs.get("transition"), reason="scene"
         )

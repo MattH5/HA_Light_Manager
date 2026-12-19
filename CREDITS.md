@@ -20,4 +20,6 @@ Light Manager is original code, with these acknowledgements:
 
 The integration includes the [Lit BSD notice](custom_components/light_manager/licenses/Lit.txt)
 for the panel and card bundles and the [Apache licence](custom_components/light_manager/licenses/Material-Design-Icons.txt)
-for Material Design Icons.
+for Material Design Icons. The integration also includes a [copy of its MIT licence](custom_components/light_manager/licenses/Light-Manager.txt).
+The [Light Manager icon](tools/brand.svg) is original artwork distributed under the same licence.
+The interface screenshots use fictional rooms and controls.

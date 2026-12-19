@@ -452,7 +452,10 @@ async def test_throttle_path_end_to_end(hass: HomeAssistant):
     confirmations (no context, as Hue reports after a few seconds), then "bridge busy" and Zigbee delivery errors."""
     import colorsys
 
-    data = await setup(hass)
+    # run() drives every health tick itself. A second, real ten-second timer
+    # would sample a partly delivered batch on a slow test runner.
+    with patch("custom_components.light_manager.engine_health.async_track_time_interval"):
+        data = await setup(hass)
     eng = data.engine
     lights = ["light.a", "light.b", "light.c", "light.d"]
     for e in lights:
@@ -478,6 +481,12 @@ async def test_throttle_path_end_to_end(hass: HomeAssistant):
                                        "effect": "rotate", "interval": 60, "step_transition": 0.4, "transition": 0})
     plain = await add(data, "scenes", {"name": "Plain", "brightness": 40, "color_mode": "color_temp", "color_temp_kelvin": 2700})
     room = await add(data, "rooms", {"name": "Lounge", "lights": lights})
+    # Finish the registry debounce before advancing through an hour of fake time.
+    await hass.async_block_till_done()
+    if eng._sync_unsub:
+        eng._sync_unsub()
+        await eng._resync()
+        await hass.async_block_till_done()
     net = eng.health.net(nh.OTHER)
     armed = []
     logs: list[str] = []
@@ -520,7 +529,8 @@ async def test_throttle_path_end_to_end(hass: HomeAssistant):
             await hass.async_block_till_done()
 
     mods = ("sender", "engine", "engine_detect", "engine_health", "engine_dynamic")
-    with patch.object(eng.sender, "_arm", side_effect=lambda nid, d: armed.append(d)), \
+    with patch("custom_components.light_manager.engine_dynamic.async_track_time_interval"), \
+            patch.object(eng.sender, "_arm", side_effect=lambda nid, d: armed.append(d)), \
             patch.object(eng, "_log_global", side_effect=logs.append):
         patches = [patch(f"custom_components.light_manager.{m}.time", fake) for m in mods]
         for p in patches:

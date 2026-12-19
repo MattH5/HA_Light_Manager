@@ -4,6 +4,13 @@ Light Manager follows [semantic versioning](https://semver.org). Each release on
 
 ## 1.1.0 (unreleased)
 
+[First installation, upgrade notes and limitations](docs/RELEASE_NOTES.md)
+
+- Check the caller’s Home Assistant control permissions for lights and relays before a
+  room action starts. Ask browsers to avoid caching private scene photos.
+- Resume an eligible music scene when TV returns to Auto. Ignore a missing scene or
+  a music control set to turn lights off during handover.
+
 - Choose the inputs that trigger a media scene and set a delay for each player state.
   TV can take priority over music in shared rooms and hand back when it stops.
   An optional power sensor can confirm that the TV switched off.

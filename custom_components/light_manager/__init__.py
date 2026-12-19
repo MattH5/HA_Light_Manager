@@ -150,7 +150,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 action[key] = call.data[key]
         if "scene_entity" in call.data:
             action["entity_id"] = call.data["scene_entity"]
-        await engine.async_run_action(rooms, action, reason="automation")
+        await engine.async_run_action(rooms, action, reason="automation", context=call.context)
 
     async def handle_apply(call: ServiceCall) -> None:
         rooms = _rooms_from_call(engine, call.data)
@@ -159,6 +159,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         duration = call.data["duration"].total_seconds() if call.data.get("duration") else None
         if hold == HOLD_DURATION and not duration:
             raise ServiceValidationError("hold: duration needs a duration")
+        await engine.async_check_control(call.context, rooms)
         for room_id, _ in engine.current_targets(rooms):
             if call.data["only_if_on"] and not engine.room_is_on(room_id):
                 continue
@@ -168,10 +169,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     async def handle_resume(call: ServiceCall) -> None:
         lights = [e for e in call.data.get("entity_id") or [] if e.startswith("light.")]
-        if lights and not (call.data.get("room") or call.data.get("area_id")):
+        if lights and not any(call.data.get(key) for key in ("room", "rooms", "area_id")):
+            await engine.async_check_control(call.context, [], entities=tuple(lights))
             await engine.async_resume_lights(lights, apply=call.data["apply"])
             return
-        for room_id in _rooms_from_call(engine, call.data):
+        rooms = _rooms_from_call(engine, call.data)
+        await engine.async_check_control(call.context, rooms)
+        for room_id in rooms:
             await engine.async_resume_room(room_id, apply=call.data["apply"])
 
     hass.services.async_register(DOMAIN, SERVICE_RUN, handle_run, schema=RUN_SCHEMA)

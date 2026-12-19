@@ -102,18 +102,31 @@ class MediaMixin:
         self._unsubs.append(async_track_state_change_event(self.hass, watched, observe))
         observe()  # catch a state transition during a reload
 
-    def _playing_control(self, rid: str, owner: str | None) -> str | None:
+    def _playing_control(self, rid: str, owner: str | None, *, handover: bool) -> str | None:
         """Prefer TV, retaining the incumbent on ties. Never resume a disconnected player."""
         candidates = []
+        room_on = None
         for bid, (control, targets) in self._control_config.items():
             if rid not in targets or control["kind"] != KIND_MEDIA:
                 continue
             cfg = control.get("config", {})
             playback = self._playback.get(bid)
-            if (not playback or playback.pending or playback.stable != "playing" or self._media_state(cfg) != "playing"
-                    or cfg.get("states", {}).get("playing", {}).get("type", ACTION_NONE) == ACTION_NONE
-                    or (cfg.get("only_if_on", True) and not self.room_is_on(rid))):
+            if (not playback or playback.pending or playback.stable != "playing"
+                    or self._media_state(cfg) != "playing"):
                 continue
+            action = cfg.get("states", {}).get("playing", {})
+            kind = action.get("type", ACTION_NONE)
+            # On handover, resume a scene only. Do not replay another player's
+            # one-shot Off or Auto action when the original owner releases.
+            if kind == ACTION_NONE or (handover and kind != ACTION_SCENE):
+                continue
+            if kind == ACTION_SCENE and not self.usable_scene(rid, action.get("scene_id")):
+                continue
+            if cfg.get("only_if_on", True):
+                if room_on is None:
+                    room_on = self.room_is_on(rid)
+                if not room_on:
+                    continue
             candidates.append((cfg.get("priority") == "tv", bid == owner, bid))
         return max(candidates)[2] if candidates else None
 
@@ -133,7 +146,7 @@ class MediaMixin:
         owner = rt.media_owner
         if group != self._media_state(cfg):
             return
-        winner = self._playing_control(rid, owner)
+        winner = self._playing_control(rid, owner, handover=group != "playing")
         if group == "playing":
             if winner != bid:
                 return

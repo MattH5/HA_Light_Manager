@@ -21,7 +21,7 @@ flowchart TB
 
   subgraph ENG["Engine (runtime)"]
     engine["engine.py<br/>lifecycle, rooms, apply,<br/>holds, status"]
-    commands["engine_commands.py<br/>actions, room ownership,<br/>cancellation and retries"]
+    commands["engine_commands.py<br/>control permissions, room ownership,<br/>cancellation and retries"]
     snapshots["engine_snapshots.py<br/>preview owner, Undo revision,<br/>snapshot lock"]
     dyn["engine_dynamic.py<br/>colour / Breathe / Flicker clocks<br/>indexed Flicker targets"]
     ctl["engine_controls.py<br/>bindings, relay listeners<br/>motion targets and deadlines"]

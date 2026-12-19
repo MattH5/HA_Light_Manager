@@ -19,6 +19,15 @@ the published release until the maintainer has reviewed the results.
    intended installation channel. Validate the actual repository URL, version selection,
    upgrade path and brand assets before advertising availability.
 
+## Build the manual install package
+
+Run `python tools/build_release.py` twice in separate output directories (use
+`--output <directory>`). Compare the printed commit and SHA-256 values. The script reads
+the committed files in `HEAD`, checks the install paths and bundles the licences. It ignores
+working tree edits. Unzip the package into an empty directory and check that it contains
+only `custom_components/light_manager/`. Use that copy for the installation test.
+Keep the checksum with the test results so you can distinguish builds with the same version.
+
 ## Test in an isolated Home Assistant instance
 
 Use an empty test profile with synthetic lights, then a backed-up profile for upgrade testing.
@@ -40,6 +49,18 @@ Keep a record of exact versions, commit and results.
 ## Publish only after review
 
 Confirm the commit and outstanding limitations with the maintainer. Review visibility,
-private vulnerability reporting and repository permissions. Tag the approved commit with
-`vX.Y.Z`, publish the corresponding notes and verify a fresh install from the published
+branch protection, private vulnerability reporting, dependency alerts, Actions permissions
+and who can push. Set a short description and relevant topics such as `home-assistant`,
+`lighting` and `hacs`. Replace candidate wording in the installation guide and release notes
+when preparing the final commit. Repeat the checks on that commit.
+
+Tag the approved commit with
+`vX.Y.Z`, publish the notes, verified ZIP and checksum and verify a fresh install from the published
 version. Keep device testing and publication separate from unattended builds.
+
+
+Once public, test installation as a [HACS custom repository](https://www.hacs.xyz/docs/faq/custom_repositories/).
+For a default catalogue submission, meet the [integration requirements](https://www.hacs.xyz/docs/publish/integration/)
+and pass the [HACS action](https://www.hacs.xyz/docs/publish/action/) for `integration` without
+ignoring checks, as well as hassfest. Follow the [inclusion process](https://www.hacs.xyz/docs/publish/include/)
+separately. Only advertise an installation route after it works.

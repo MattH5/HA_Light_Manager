@@ -7,7 +7,10 @@ from dataclasses import dataclass
 import logging
 from typing import Any
 
+from homeassistant.auth.permissions.const import POLICY_CONTROL
 from homeassistant.const import STATE_ON
+from homeassistant.core import Context
+from homeassistant.exceptions import Unauthorized
 
 from .const import (
     ACTION_AUTO,
@@ -23,7 +26,7 @@ from .const import (
     ACTION_TOGGLE,
 )
 from .engine_shared import GRACE_SECONDS, HOLD_UNTIL_OFF, RoomRuntime
-from .external import REF, is_ref
+from .external import REF, is_ref, ref_entity
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -85,10 +88,37 @@ class RoomCommandsMixin:
             if self._command_current(target):
                 yield target.room_id, target.runtime
 
+    async def async_check_control(
+        self, context: Context | None, rooms: list[str], *, entities: tuple[str, ...] = (),
+    ) -> None:
+        """Check the full selection before changing any room or starting a relay.
+
+        HA checks native entity services against the selected entity. Light Manager
+        can also address the other lamps, relays and scenes of a room. System calls
+        (including the engine's own timers) have no user attached.
+        """
+        if not context or not context.user_id:
+            return
+        user = await self.hass.auth.async_get_user(context.user_id)
+        if not user or not user.is_active:
+            raise Unauthorized(context=context)
+        if user.is_admin:
+            return
+        targets = set(entities)
+        for rid in rooms:
+            room = self.store.get("rooms", rid) or {}
+            targets.update(self.room_lights(rid))
+            targets.update(r["entity_id"] for r in room.get("relays", []) if r.get("entity_id"))
+            for ref in (self.current_scene_id(rid), self.scheduled_scene_id(rid)):
+                if is_ref(ref):
+                    targets.add(ref_entity(ref))
+        if any(not user.permissions.check_entity(e, POLICY_CONTROL) for e in targets):
+            raise Unauthorized(context=context)
+
     # ------------------------------------------------------------------ actions
     async def async_run_action(
         self, room_ids: list[str], action: dict[str, Any], explicit: bool = True, reason: str | None = None,
-        source: str | None = None, media_owner: str | None = None,
+        source: str | None = None, media_owner: str | None = None, context: Context | None = None,
     ) -> None:
         """Run an action. explicit=True means a person asked (switch, panel), so external
         changes are cleared; automatic sources (motion, media, schedule) leave them alone. source: the control
@@ -98,6 +128,12 @@ class RoomCommandsMixin:
         kind = action.get("type", ACTION_TOGGLE)
         if kind == ACTION_NONE or not room_ids:
             return
+        if context and context.user_id:
+            refs = [action.get("scene_id"), *action.get("scenes", [])]
+            entities = [ref_entity(ref) for ref in refs if is_ref(ref)]
+            if kind == ACTION_EXTERNAL and action.get("entity_id"):
+                entities.append(action["entity_id"].removeprefix(REF))
+            await self.async_check_control(context, room_ids, entities=tuple(entities))
         if kind == ACTION_TOGGLE:
             # Treat the bound rooms as one group: any on -> all off.
             kind = ACTION_OFF if any(self.room_is_on(r) for r in room_ids) else ACTION_ON

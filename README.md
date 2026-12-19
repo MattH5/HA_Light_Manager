@@ -1,15 +1,15 @@
 # Light Manager for Home Assistant
 
-Set up and control your lights from the Home Assistant sidebar, one room at a time. You don’t need to write any automations.
+Pick a scene for a room, or let the lights follow a daily plan. Light Manager runs in Home Assistant and works with the lights you already have there.
 
 <p align="center">
   <a href="docs/images/readme/scenes-and-plans.png"><img src="docs/images/readme/scenes-and-plans.png" width="560" alt="Lounge scenes in dark mode beside the Everyday lighting plan in light mode"></a>
 </p>
 
-[Install](docs/INSTALL.md) · [Try it in one room](#try-it-in-one-room) · [Features](docs/FEATURES.md)
+[Install](docs/INSTALL.md) · [What’s in 1.1.0](docs/RELEASE_NOTES.md) · [Try it in one room](#try-it-in-one-room) · [Features](docs/FEATURES.md)
 
-- ⭐ [Favourite scenes for each room](#favourite-scenes)
-- 🌅 [Automatic daily scenes](#automatic-daily-scenes)
+- 🌅 [Seven daily plans that follow the clock and the sun](#automatic-daily-scenes)
+- ⭐ [27 scenes to try and favourite by room](#favourite-scenes)
 - 🎨 [Scene editor and colour effects](#scene-editor)
 - 🎛️ [Switches, remotes and sensors](#switches-and-sensors)
 - 📺 [TV and music controls](#tv-and-music)
@@ -19,14 +19,14 @@ Set up and control your lights from the Home Assistant sidebar, one room at a ti
 
 ## Try it in one room
 
-Version 1.1.0 is still in testing. Pick a room with lights already assigned to it in Home Assistant.
+[Install Light Manager 1.1.0](docs/INSTALL.md) on Home Assistant 2025.1 or later. Start with a room that already has lights assigned to it.
 
 1. Open **Light Manager** in the Home Assistant sidebar. In **Rooms**, find a room under **Your areas** and tap **Set up**.
 2. Tick the lights you want to use and choose the suggested plan or pick another one.
 3. You can skip switches and sensors for now. Check whether any other automations control those lights, then tap **Done**.
 4. Switch the lights on. Tap **All scenes…** and try a few. Star the ones you’d like to keep handy.
 
-If you’d rather the lights came on the same way every time, choose **Default scene** during setup.
+**Auto** follows your plan. Pick another scene at any time, then tap **Auto** to go back. If you prefer the same scene every time, choose **Default scene** during setup.
 
 > **Previewing a scene changes the lights in the room.** Rapid changes in brightness or colour can trigger seizures in people with photosensitive epilepsy. Choose a steady scene if that’s a concern.
 
@@ -56,7 +56,7 @@ You can use the same **Reading** scene in the lounge and bedroom without setting
 </td>
 <td valign="middle">
 
-Choose from [seven daily plans](docs/FEATURES.md#daily-plans) and adjust the times to suit you.
+A [daily plan](docs/FEATURES.md#daily-plans) changes lights that are already on. If they’re off, the next time you switch them on you get the scene for that time of day.
 
 The **Study** plan keeps your desk bright during work hours. The **Bathroom** plan switches to a low, warm white overnight.
 
@@ -73,7 +73,7 @@ The **Study** plan keeps your desk bright during work hours. The **Bathroom** pl
 </td>
 <td valign="middle">
 
-Set the brightness and warmth for the room, then adjust the accent lights separately.
+Set the ceiling lights and lamps separately. Use **Daylight adjustment** to brighten just this scene during the day.
 
 Try **Listening** for a slow change from indigo to rose, or **Party** for faster colours.
 
@@ -90,9 +90,9 @@ Try **Listening** for a slow change from indigo to rose, or **Party** for faster
 </td>
 <td valign="middle">
 
-Choose what a button press, movement or an open door should do.
+Have the hall light come on after sunset and turn off two minutes after the last movement. Set a time limit in case the sensor sticks.
 
-For example, have the hall light come on when you walk in and turn off after two minutes without motion.
+Each control has its own switch you can add to a dashboard.
 
 </td>
 </tr>
@@ -103,13 +103,13 @@ For example, have the hall light come on when you walk in and turn off after two
 <table>
 <tr>
 <td width="38%" align="center">
-  <a href="docs/images/readme/media.png"><img src="docs/images/readme/media.png" width="225" alt="TV settings for playing, paused, stopped and standby"></a>
+  <a href="docs/images/readme/media.png"><img src="docs/images/readme/media.png" width="225" alt="TV priority, input filter, playback scenes and Auto on stop"></a>
 </td>
 <td valign="middle">
 
-Choose a scene for each playback state.
+Choose **Movie night** for play and **Relax** for pause. Pick the inputs that count as music so TV audio doesn’t trigger the music scene.
 
-Your TV can switch to **Movie night** when you press play, brighten the room on pause and return to **Auto** when you stop.
+When the TV stops, **Auto** can bring back the music scene if you’re still listening.
 
 </td>
 </tr>
@@ -166,4 +166,4 @@ Your own cards and automations can also use the room’s scene selector, includi
 </tr>
 </table>
 
-[Settings and automations](docs/REFERENCE.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Credits](CREDITS.md)
+[Settings and automations](docs/REFERENCE.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Credits](CREDITS.md) · [MIT licence](LICENSE)

@@ -43,3 +43,20 @@ def test_documentation_files_exist():
                 continue
             path = (doc.parent / link.split("#")[0]).resolve()
             assert path.is_relative_to(ROOT) and path.is_file(), (doc.name, link)
+
+
+def test_installation_files_and_notices():
+    import struct
+
+    manifest = json.loads(read(COMPONENT / "manifest.json"))
+    assert all(manifest.get(key) for key in ("domain", "documentation", "issue_tracker", "codeowners", "name", "version"))
+    assert read(COMPONENT / "licenses/Light-Manager.txt") == read(ROOT / "LICENSE")
+    for filename in ("Lit.txt", "Material-Design-Icons.txt"):
+        assert (COMPONENT / "licenses" / filename).stat().st_size > 1000
+    for name, size in (("icon.png", 256), ("icon@2x.png", 512)):
+        png = (COMPONENT / "brand" / name).read_bytes()
+        assert png.startswith(b"\x89PNG\r\n\x1a\n")
+        assert struct.unpack(">II", png[16:24]) == (size, size)
+    assert json.loads(read(ROOT / "hacs.json"))["homeassistant"] == "2025.1.0"
+    lock = json.loads(read(ROOT / "frontend/package-lock.json"))
+    assert lock["version"] == lock["packages"][""]["version"] == manifest["version"]

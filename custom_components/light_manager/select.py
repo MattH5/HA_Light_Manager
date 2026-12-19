@@ -12,7 +12,7 @@ from homeassistant.helpers import area_registry as ar, entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .external import is_ref
+from .external import is_ref, ref_entity
 from .const import DOMAIN, SIGNAL_UPDATED
 from .images import part_rgb, picture_url
 
@@ -174,6 +174,8 @@ class RoomSceneSelect(SelectEntity):
         scene_id = scene_id or self._externals().get(option)
         if scene_id is None and option != AUTO_LABEL:
             raise ServiceValidationError(f"Unknown scene {option}")
+        extra = (ref_entity(scene_id),) if is_ref(scene_id) else ()
+        await self._data.engine.async_check_control(self._context, [self.room_id], entities=extra)
         await self._data.engine.async_set_override(self.room_id, scene_id, reason="scene selector")
 
     def _display_key(self) -> tuple:
