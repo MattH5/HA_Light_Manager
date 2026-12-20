@@ -1559,7 +1559,10 @@ class LightManagerEngine(
             try:
                 period = self.active_period(sched, now)
                 nxt = self.next_boundary(sched, now)
-                starts = {p["id"]: s.isoformat() for s, p in self._starts(sched, now) if p.get("id")}
+                starts = {
+                    p["id"]: start.isoformat() if start is not None else None
+                    for start, p in self._period_times(sched, now) if p.get("id")
+                }
             except Exception:  # noqa: BLE001 - one bad plan must not break the panel
                 _LOGGER.exception("Can't read plan %s", sched.get("name"))
                 period, nxt, starts = None, None, {}

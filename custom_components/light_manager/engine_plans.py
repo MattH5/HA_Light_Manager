@@ -134,15 +134,33 @@ class PlansMixin:
             return None
         return dt_util.as_local(event) + offset
 
-    def _starts(self, sched: dict[str, Any], day: datetime) -> list[tuple[datetime, dict[str, Any]]]:
-        out = []
-        for p in sched.get("periods") or []:
+    def _period_times(
+        self, sched: dict[str, Any], day: datetime,
+    ) -> list[tuple[datetime | None, dict[str, Any]]]:
+        """Resolve today's periods in saved order. None means explicitly skipped today."""
+        everyday = sched.get("default") == "Everyday" and not sched.get("edited")
+        following_fixed = None
+        times = []
+        # Only the original preset has a known sequence. Custom plans can be
+        # stored in edit order. Compare full dates so offsets past midnight lose too.
+        for p in reversed(sched.get("periods") or []):
             if not isinstance(p, dict) or not p.get("scene_id"):
                 continue
             start = self.period_start(p, day)
-            if start:
-                out.append((start, p))
-        return sorted(out, key=lambda x: x[0])
+            if everyday and p.get("trigger") == "sunset":
+                if following_fixed and start and start >= following_fixed:
+                    start = None
+            elif start is None:
+                continue
+            elif p.get("trigger", "time") == "time":
+                following_fixed = start
+            times.append((start, p))
+        times.reverse()
+        return times
+
+    def _starts(self, sched: dict[str, Any], day: datetime) -> list[tuple[datetime, dict[str, Any]]]:
+        starts = [(start, p) for start, p in self._period_times(sched, day) if start is not None]
+        return sorted(starts, key=lambda x: x[0])
 
     def active_period(self, sched: dict[str, Any], now: datetime | None = None) -> dict[str, Any] | None:
         now = now or dt_util.now()

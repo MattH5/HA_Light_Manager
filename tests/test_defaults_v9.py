@@ -94,6 +94,76 @@ async def test_local_routines_and_sunset(hass):
             assert at("Everyday", 23, 30) == "Cosy" and at("Everyday", 1) == "Night"
 
 
+@pytest.mark.parametrize(("hour", "minute", "skipped"), [
+    (21, 29, set()), (21, 30, {"Relax"}), (22, 0, {"Relax"}),
+    (23, 0, {"Golden hour", "Relax"}), (23, 45, {"Golden hour", "Relax"}),
+])
+async def test_everyday_keeps_fixed_evening(hass, hour, minute, skipped):
+    data = await setup(hass)
+    engine = data.engine
+    plan = by_name(data.store.items("schedules"))["Everyday"]
+    plan["name"] = "Home"  # identity survives a rename
+    periods = {data.store.get("scenes", p["scene_id"])["name"]: p for p in plan["periods"]}
+    original = copy.deepcopy(plan)
+    day = dt_util.start_of_local_day()
+    evening = day + timedelta(hours=22, minutes=30)
+    cosy = evening + timedelta(hours=1)
+
+    def sunset(_hass, _event, date):
+        return dt_util.as_utc(dt_util.start_of_local_day(date) + timedelta(hours=hour, minutes=minute))
+
+    with patch("custom_components.light_manager.engine_plans.get_astral_event_date", side_effect=sunset):
+        assert engine.active_period(plan, evening) == periods["Evening"]
+        assert engine.active_period(plan, cosy - timedelta(seconds=1)) == periods["Evening"]
+        assert engine.next_boundary(plan, evening) == cosy
+        assert engine.active_period(plan, cosy) == periods["Cosy"]
+        assert engine.active_period(plan, day + timedelta(days=1, minutes=59)) == periods["Cosy"]
+        assert engine.next_boundary(plan, cosy) == day + timedelta(days=1, hours=1)
+        status = engine.status()["schedules"][plan["id"]]["period_starts"]
+        assert {name for name, p in periods.items() if status[p["id"]] is None} == skipped
+        before = "Bright" if "Golden hour" in skipped else "Golden hour" if skipped else "Relax"
+        assert engine.active_period(plan, evening - timedelta(seconds=1)) == periods[before]
+        assert plan == original
+
+
+async def test_everyday_late_sunset_auto_and_status(hass):
+    data = await setup(hass)
+    calls = async_mock_service(hass, "light", "turn_on")
+    hass.states.async_set("light.main", "off", {"supported_color_modes": ["color_temp"]})
+    room = await add(data, "rooms", {"name": "Test", "lights": ["light.main"]})
+    plan = by_name(data.store.items("schedules"))["Everyday"]
+    plan["rooms"] = [room["id"]]
+    day = dt_util.start_of_local_day()
+    when = day + timedelta(hours=23)
+    sunset = dt_util.as_utc(day + timedelta(hours=22))
+    with patch("custom_components.light_manager.engine_plans.get_astral_event_date", return_value=sunset), \
+            patch("custom_components.light_manager.engine_plans.dt_util.now", return_value=when):
+        status = data.engine.status()["schedules"][plan["id"]]
+        assert status["active_period_id"] == plan["periods"][4]["id"]
+        assert status["next_change"] == (when + timedelta(minutes=30)).isoformat()
+        await data.engine.async_run_action([room["id"]], {"type": "on"})
+        sent = by_light(calls)["light.main"]
+        assert (sent["brightness_pct"], sent["color_temp_kelvin"]) == (42, 2500)
+
+
+async def test_everyday_custom_times_and_tomorrow(hass):
+    data = await setup(hass)
+    engine = data.engine
+    plan = by_name(data.store.items("schedules"))["Everyday"]
+    day = dt_util.start_of_local_day()
+
+    def sunset(_hass, _event, date):
+        hour = 22 if date == day.date() else 18
+        return dt_util.as_utc(dt_util.start_of_local_day(date) + timedelta(hours=hour))
+
+    with patch("custom_components.light_manager.engine_plans.get_astral_event_date", side_effect=sunset):
+        relax = plan["periods"][3]
+        assert engine.active_period(plan, day + timedelta(days=1, hours=19)) == relax
+        for custom in (dict(plan, edited=True), dict(plan, default=None)):
+            assert engine.active_period(custom, day + timedelta(hours=23)) == relax
+            assert engine.next_boundary(custom, day + timedelta(hours=22, minutes=30)) == day + timedelta(hours=23)
+
+
 @pytest.mark.parametrize("layout", ["main", "accent", "mixed"])
 async def test_overnight_switch_on_by_room(hass, layout):
     """A colour bulb can be the only light in a room. Check the actual Auto command for each layout."""

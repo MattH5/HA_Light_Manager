@@ -16,6 +16,11 @@ export const PERIOD_TRIGGERS = [
   { id: "dusk", label: "Dusk" },
 ];
 
+function samePeriod(a: Period, b?: Period): boolean {
+  return !!b && a.id === b.id && a.scene_id === b.scene_id && a.trigger === b.trigger
+    && a.time === b.time && (a.offset || 0) === (b.offset || 0);
+}
+
 export class PlansView extends View {
   /** Plan editor: the period being edited in its sheet (index -1 = new), as a draft. */
   declare _period?: { index: number; draft: Period };
@@ -25,6 +30,7 @@ export class PlansView extends View {
   /** Minute of the day a period starts: the backend's computed time when known, else estimated (sun.sun). */
   _periodMinutes(p: Period, sid?: string): number | null {
     const iso = sid ? this.s._config!.status.schedules[sid]?.period_starts?.[p.id] : undefined;
+    if (iso === null) return null; // Skipped today. Never substitute tomorrow’s sunset.
     if (iso) { const d = new Date(iso); return d.getHours() * 60 + d.getMinutes(); }
     let base: number | null = null;
     if (p.trigger === "time") {
@@ -39,7 +45,7 @@ export class PlansView extends View {
 
   /** Periods in time-of-day order. */
   _sortedPeriods(s: Schedule): Period[] {
-    return [...s.periods].sort((a, b) => (this._periodMinutes(a, s.id) ?? 0) - (this._periodMinutes(b, s.id) ?? 0));
+    return s.periods.filter((p) => !this._skippedToday(p, s.id)).sort((a, b) => (this._periodMinutes(a, s.id) ?? 0) - (this._periodMinutes(b, s.id) ?? 0));
   }
 
   /** 40px day bar: one segment per step in its scene colour, plus a now marker (design A). */
@@ -132,10 +138,21 @@ export class PlansView extends View {
     return this.s.scenes.filter((sc) => colour || !this.s._isColor(sc));
   }
 
+  /** Use the server’s times until a draft changes the saved sequence. */
+  _savedPlanId(s: Schedule): string | undefined {
+    const saved = this.s._config!.schedules[s.id];
+    if (!saved || saved.periods.length !== s.periods.length) return undefined;
+    return s.periods.every((p, i) => samePeriod(p, saved.periods[i])) ? s.id : undefined;
+  }
+
+  _skippedToday(p: Period, sid?: string): boolean {
+    return !!sid && this.s._config!.status.schedules[sid]?.period_starts?.[p.id] === null;
+  }
+
   /** Other periods that start at the same minute today as period `m`. */
-  _sameTime(s: Schedule, m: number | null, skip: number): Period[] {
+  _sameTime(s: Schedule, m: number | null, skip: number, sid?: string): Period[] {
     if (m === null) return [];
-    return s.periods.filter((p, j) => j !== skip && this._periodMinutes(p) === m);
+    return s.periods.filter((p, j) => j !== skip && this._periodMinutes(p, sid) === m);
   }
 
   _sameTimeText(others: Period[]): string {
@@ -145,7 +162,9 @@ export class PlansView extends View {
 
   /** Plan editor page: name, today's day bar, period rows, settings group. Periods edit in a sheet. */
   _scheduleEditor(s: Schedule) {
-    const pts = s.periods.map((p, i) => ({ p, i, m: this._periodMinutes(p) })).sort((a, b) => (a.m ?? 0) - (b.m ?? 0));
+    const sid = this._savedPlanId(s);
+    const pts = s.periods.map((p, i) => ({ p, i, m: this._periodMinutes(p, sid) }))
+      .sort((a, b) => (a.m ?? 1440) - (b.m ?? 1440));
     const now = new Date(); const nowM = now.getHours() * 60 + now.getMinutes();
     const valid = pts.filter((x) => x.m !== null && x.p.scene_id);
     const cur = valid.length ? ([...valid].reverse().find((x) => x.m! <= nowM) || valid[valid.length - 1]).i : -1;
@@ -173,9 +192,9 @@ export class PlansView extends View {
         : html`<div class="tl empty">Add periods to build the day</div>`}
       <div class="sect">Periods</div>
       <div class="glist">
-        ${pts.map(({ p, i, m }) => { const sc = this.s.scene(p.scene_id); const dup = this._sameTime(s, m, i); return html`<button class="period" @click=${() => this._openPeriod(i)}>
+        ${pts.map(({ p, i, m }) => { const sc = this.s.scene(p.scene_id); const dup = this._sameTime(s, m, i, sid); return html`<button class="period" @click=${() => this._openPeriod(i)}>
           <span class="orb big" style="--sc:${sceneTint(sc)}"></span>
-          <span class="txt"><span class="when">${this._whenText(p)}${p.trigger !== "time" && m !== null ? html`<small>≈ ${this._clock(m)} today</small>` : nothing}${i === cur && !off ? html`<span class="nowtag">Now</span>` : nothing}</span>
+          <span class="txt"><span class="when">${this._whenText(p)}${this._skippedToday(p, sid) ? html`<small>Skipped today</small>` : p.trigger !== "time" && m !== null ? html`<small>≈ ${this._clock(m)} today</small>` : nothing}${i === cur && !off ? html`<span class="nowtag">Now</span>` : nothing}</span>
             <span class="scn"><b>${sc?.name || "Pick a scene"}</b>${sc ? ` · ${hasMotion(sc) ? "Dynamic" : this.s._isColor(sc) ? "Colour" : sc.color_mode === "color_temp" ? `${sc.color_temp_kelvin}K` : `${sc.brightness}%`}` : ""}</span>${dup.length ? html`<span class="dupwarn"><ha-icon icon="mdi:alert-outline"></ha-icon>${this._sameTimeText(dup)}</span>` : nothing}</span>
           <ha-icon class="chev" icon="mdi:chevron-right"></ha-icon></button>`; })}
         <button class="period addrow" @click=${() => this._openPeriod(-1)}><ha-icon icon="mdi:plus"></ha-icon>Add period</button>
@@ -214,8 +233,9 @@ export class PlansView extends View {
     const toT = (m: number) => { m = ((m % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
     const kinds = ["time", "sunrise", "sunset", ...(["dawn", "dusk"].includes(d.trigger) ? [d.trigger] : [])];
     const o = d.offset || 0, sign = Math.sign(o), mag = Math.abs(o);
-    const est = this._periodMinutes(d);
-    const dup = this._sameTime(s, est, index);
+    const sid = samePeriod(d, s.periods[index]) ? this._savedPlanId(s) : undefined;
+    const est = this._periodMinutes(d, sid);
+    const dup = this._sameTime(s, est, index, sid);
     // A plan that mixes colour and white-only rooms groups its colour scenes
     const pool = this._planScenes(s);
     const whiteRooms = s.rooms.filter((r) => !this.s._rs(r)?.color_capable);
@@ -238,7 +258,7 @@ export class PlansView extends View {
           <button aria-label="15 minutes more" @click=${() => set({ offset: (sign || -1) * (mag + 15) })}>+</button></div>
         <div class="segc">${[[-1, "Before"], [0, "At"], [1, "After"]].map(([v, l]) => html`<button class=${sign === v ? "sel" : ""}
           @click=${() => set({ offset: (v as number) * (v ? mag || 30 : 0) })}>${l}</button>`)}</div>
-        ${est !== null ? html`<div class="muted small" style="text-align:center">Today that's ${this._clock(est)}</div>` : nothing}`}
+        ${est !== null ? html`<div class="muted small" style="text-align:center">Today that's ${this._clock(est)}</div>` : this._skippedToday(d, sid) ? html`<div class="muted small">Skipped today</div>` : nothing}`}
       ${dup.length ? html`<div class="dupbox"><ha-icon icon="mdi:alert-outline"></ha-icon><span class="grow">${this._sameTimeText(dup)}.</span>
         <button class="btn small" @click=${() => d.trigger === "time" ? set({ time: toT(toM(d.time) + 15) }) : set({ offset: o + 15 })}>15 min later</button></div>` : nothing}
       <div class="sect">Scene</div>

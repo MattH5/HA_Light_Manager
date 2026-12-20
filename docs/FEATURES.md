@@ -88,9 +88,10 @@ Every built-in daily plan starts at 25% or higher on both main and accent lights
 You can still choose dimmer scenes or lower the level with a room adjustment or an individual light trim.
 A simple on/off bulb still comes on at full brightness. Leave it out of a room where that would disturb someone.
 
-Times follow Home Assistant’s local clock. If sunset falls after 9.30 pm, **Everyday** can switch
-to Relax after the 10.30 pm Evening step and brighten the room again. Move Relax earlier or choose
-one of the other six plans, which use fixed times.
+Times follow Home Assistant’s local clock. On **Everyday**, Evening always starts at 10.30 pm.
+If Golden hour or Relax would start at or after 10.30 pm, the plan skips that step for the day.
+For example, with sunset at 10 pm, Golden hour starts at 9.30 pm and Evening follows at 10.30 pm.
+The editor marks Relax as **Skipped today**. If you edit the plan’s periods, your times take priority.
 
 ![Daily plans](images/plans-phone.png)
 

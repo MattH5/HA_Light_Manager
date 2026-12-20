@@ -21,6 +21,8 @@ A plan changes the scene as the day goes on. It leaves lights off until you turn
   and leaves the lights as they are.
 - **Daylight adjustment** can make a TV scene brighter in daylight without changing the others.
   The extra brightness fades out at dusk. A manual slider setting still uses your chosen level.
+- **Everyday** keeps its 10.30 pm Evening scene even on long summer days. It skips any
+  sunset step that would start at or after 10.30 pm. Custom plans and edited periods keep their timings.
 - **Grouped lights and startup** get more careful handling of delayed brightness reports and
   incoming attributes for a held scene. A missing report can trigger one state refresh.
   Actual bulb output and timing depend on the devices and bridge.

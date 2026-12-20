@@ -225,7 +225,7 @@ export interface Config {
   bindings: Record<string, Binding>;
   status: {
     rooms: Record<string, RoomStatus>;
-    schedules: Record<string, { active_period_id: string | null; next_change: string | null; period_starts: Record<string, string> }>;
+    schedules: Record<string, { active_period_id: string | null; next_change: string | null; period_starts: Record<string, string | null> }>;
     now: string;
     /** Sun: night weight 0-1, which value is blended towards, which applies now, today's twilight in minutes. */
     daylight?: { weight: number; towards: "day" | "night"; applies: "day" | "night"; elevation: number | null; twilight_minutes: number | null };

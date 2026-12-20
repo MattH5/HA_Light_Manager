@@ -137,6 +137,27 @@ const panel = () => document.querySelector('light-manager-panel');
       ['palette-add', () => { const p = document.querySelector('light-manager-panel'); const c = p.views.colour._colour; p.views.colour._cset({ palette: [...c.palette, { h: 200, s: 0.8 }], active: c.palette.length }); }],
       ['palette-done', () => { const p = document.querySelector('light-manager-panel'); p.views.colour._cDone(); if (p.store._edit.item.palette.length !== 5) throw new Error('palette not applied'); }],
       ['plans', () => { const p = document.querySelector('light-manager-panel'); p.store._closeEditor(); p.store._tab = 'plans'; }],
+      ['plan-skipped', async () => {
+        const p = document.querySelector('light-manager-panel');
+        const state = p.store._config.status.schedules.d;
+        const previous = { ...state };
+        state.active_period_id = 'p3';
+        state.period_starts = { p2: null };
+        p.requestUpdate();
+        await p.updateComplete;
+        const card = p.renderRoot.querySelector('.planblock');
+        if (card.querySelectorAll('.stepchips button').length !== 2 || card.querySelectorAll('.tl span').length !== 3)
+          throw Error('Skipped solar period on plan card');
+        p.store._open('schedules', p.store._config.schedules.d);
+        await p.updateComplete;
+        if (!p.renderRoot.textContent.includes('Skipped today') || p.renderRoot.querySelectorAll('.tl span').length !== 3)
+          throw Error('Skipped period should be editable but absent from today’s timeline');
+        p.store._patch({ periods: p.store._edit.item.periods.map(x => x.id === 'p2' ? { ...x, offset: -45 } : x) });
+        await p.updateComplete;
+        if (p.renderRoot.textContent.includes('Skipped today')) throw Error('Draft still using the saved skip');
+        p.store._closeEditor();
+        Object.assign(state, previous);
+      }],
       // p2: the plan editor is a page; a period opens in a sheet (sun-based one first, then a fixed time)
       ['plan-edit', () => { const p = document.querySelector('light-manager-panel'); p.store._open('schedules', p.store._config.schedules.d); }],
       // p3: two periods at the same time warn on both rows and in the sheet; p4: colour scenes grouped (r2 is white-only)

@@ -6,6 +6,8 @@ Light Manager follows [semantic versioning](https://semver.org). Each release on
 
 [First installation, upgrade notes and limitations](docs/RELEASE_NOTES.md)
 
+- Keep Evening at 10.30 pm in the built-in Everyday plan. Skip late sunset steps in
+  both the lighting schedule and today’s timeline. Leave edited and custom plans alone.
 - Check the caller’s Home Assistant control permissions for lights and relays before a
   room action starts. Ask browsers to avoid caching private scene photos.
 - Resume an eligible music scene when TV returns to Auto. Ignore a missing scene or

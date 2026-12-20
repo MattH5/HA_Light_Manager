@@ -1,6 +1,6 @@
 # Light Manager architecture
 
-Last updated for 1.1.0 (unreleased), defaults v11.
+Last updated for 1.1.0 (unreleased), defaults v11, Everyday timing correction.
 
 Start with the [contributor guide](../CONTRIBUTING.md) for installation and checks.
 Use this map to follow one change from the panel or a control to the lights and back.
@@ -77,7 +77,7 @@ flowchart TB
     ctl["engine_controls.py<br/>bindings, relay listeners<br/>motion targets and deadlines"]
     media["engine_media.py<br/>input filter, stable states,<br/>room priority and handover"]
     det["engine_detect.py<br/>group reports and held scenes<br/>outside-change detection"]
-    plans["engine_plans.py<br/>shared timer for due plans,<br/>twilight tick"]
+    plans["engine_plans.py<br/>Everyday sunset ordering,<br/>shared timer and twilight tick"]
     shared["engine_shared.py<br/>constants, RoomRuntime"]
     logic["light_logic.py (pure)<br/>brightness pipeline, scene parts,<br/>command parameters"]
     sender["sender.py · Sender<br/>contexts, expectations,<br/>tracked per-network calls,<br/>throttle slots (only when strained)"]
@@ -389,7 +389,14 @@ A Flicker tick checks the indexed room membership, current part and live state o
 An eligible bulb proves the room is on. A skipped bulb can still require a room check before retrying.
 The sender discovers groups lazily, once per send and only for a batch of at least two targets.
 
-**Plans.** `engine_plans` keeps one timer and the next start for each enabled plan. On a callback it
+**Plans.** `engine_plans._period_times` resolves local dates before sorting. For the unedited
+Everyday preset, the next fixed step in saved order takes precedence over a sunset step
+at or beyond it. A skipped or unavailable sunset step has a null entry in `period_starts`.
+The panel omits it from today's timeline and keeps it editable. Unsaved changes to periods
+use the editor's local estimates. Other plans retain chronological ordering, including ties.
+No stored period changes when the sun times change.
+
+`engine_plans` keeps one timer and the next start for each enabled plan. On a callback it
 selects all due plans, including ties, then rearms the timer before waiting for light commands.
 Only the room's own active plan can release an until-next-period hold. Rooms that are off or
 being restored receive no scene command. **Twilight tick**: every 60 s while the sun is between
