@@ -3,27 +3,44 @@
 [Back to Light Manager](../README.md) · [Dashboards and cards](DASHBOARDS.md)
 
 [Rooms and lights](#rooms-and-lights) · [Scenes and brightness](#scenes-and-brightness) ·
-[Plans and controls](#plans-and-controls) · [Panel](#panel) · [Switch-on behaviour](#lights-switched-on-elsewhere) ·
+[Plans and controls](#plans-and-controls) · [TV, music and sensors](#control-settings) · [Panel](#panel) · [Switch-on behaviour](#lights-switched-on-elsewhere) ·
 [Automation actions](#automation-actions) · [Common questions](#common-questions)
 
 ## Rooms and lights
 
-- **Rooms**: synced from HA areas automatically (new areas/lights appear on their own). Rooms start unmanaged; enable the ones Light Manager should control. All area lights are included by default and can be excluded individually. Custom rooms are also possible.
-- **Light groups** — Light Manager can target a Hue, ZHA or Home Assistant group when every member is receiving the same command on one network. Partial selections and different settings, including brightness differences from trims, stay separate. A starred Hue zone must still fit entirely within the room when recalled.
-- **Relays**: detachable-relay wall switches are detected; Light Manager can turn the relay on before turning the bulbs on, keep it always on, and keep detached mode enabled.
-- **Hands-off detection**: lights changed by another automation or by hand are left alone (no schedule/motion/media changes) until they're turned off or you press "Take back".
-  A plain turn-on from elsewhere (dashboard toggle, an automation or script calling `light.turn_on`/`toggle` with no brightness or colour) is *not* an outside change: the light stays on Auto and gets the room's current scene. Only calls that set brightness, colour, effect or apply a scene count. For changes made outside Home Assistant (Hue app, remotes bound to bulbs), a light that comes back looking as it did when it went off counts as a plain turn-on.
-- **Main and accent lights**: each light in a room is *main* (ceiling, general) or *accent* (lamps, strips, colour — the default for colour-capable lights). A scene can give accent lights their own white, colour or dynamic look (for example, Listening uses 6% warm white on plain main lights and 34% indigo to rose on accents). Without an accent part, accent lights follow the main settings.
+Light Manager discovers Home Assistant areas and lights automatically. Each room starts unmanaged. Open **Rooms** to set one up, exclude individual lights or create a custom room.
+
+- **Main and Accent** — Choose **Main** for general lighting and **Accent** for lamps and strips. Colour lights start as accents. If the scene has no separate accent settings, accents follow the main settings.
+- **Light groups** — Light Manager can use a Hue, ZHA or Home Assistant group when every member gets the same final command on the same network. Missing members, different brightness trims that change the result, or different colour settings can mean separate commands. A starred Hue zone must still fit entirely within the room when recalled.
+- **Wall switch power** — With compatible detachable relays, Light Manager can restore power before turning on the bulbs, keep the relay on or keep detached mode enabled.
+- **Manual changes** — Lights adjusted by hand or by another automation can be left out of plan, motion and media changes until they switch off or you choose **Take back**. [Plain switch-on commands have separate settings](#lights-switched-on-elsewhere).
 
 ## Scenes and brightness
 
-- **Changing colours**: palettes that move along the lights, pick at random or change all together, at a chosen speed; any part can also **Breathe** (dim to a depth and back), in sync or taking turns across the lights (white-only lights get a fallback white).
-- **Flicker** (instead of Breathe): each light picks its own level in a range at irregular moments, Slow, Medium or Fast, for candle and fire looks; a changing palette's next colour goes in the same command. Bulbs whose effect list has a candle or fire effect use their own effect instead.
-- **Scenes**: reusable looks (brightness + colour temperature or colour) that can be linked to many rooms.
-- **Brightness slider** — Moving the slider while a room is off starts its Light Manager scene at the selected level. Each light keeps its brightness trim. The room’s day or night adjustment resumes with the next scene.
-- **Day and night brightness adjustment**: each room has a Day and a Night adjustment, from -50 to +50 (default 0), added to every scene's brightness and kept between 1% and 100% (a scene at 25% with +10 gives 35%; a scene at 3% with -10 stays on at 1%). Rooms upgraded from the earlier multipliers get round((m - 100) / 2). Lights blend between the two through dusk and dawn (civil twilight, so about 25 minutes at mid latitudes and longer in a northern summer), following the sun at your home's location; static scenes are moved along once a minute with a long fade, and changing or breathing scenes pick it up on their next step. Each light also has a brightness trim (25-150%) to balance bulbs.
-- **Colour main lights**: a scene can also give main lights that can do colour their own look (`main_colour`); white-only main lights keep the scene's white.
-- **White-only bulbs in colour scenes**: Same as the main lights, Dim (their own level, so the colour lights lead; only in scenes without colour main lights, where the main brightness already only reaches white-only bulbs) or Off (switched off while the scene is on; the next scene brings them back).
+Edit a scene once to change it in every room that uses it. To change a single room or balance one bright lamp, use the adjustments below instead.
+
+### Which brightness setting should I use?
+
+| What you want | What to change |
+| --- | --- |
+| Change the scene everywhere | Set the brightness of its main and accent lights in the scene editor. |
+| Brighten one scene during the day | Set **Daylight adjustment** on the scene. The extra brightness fades out at dusk. |
+| Brighten or dim every Light Manager scene in one room | Set the room’s **Day** and **Night** adjustments. Each adds or subtracts up to 50 percentage points. The default is zero. |
+| Balance one bulb | Set its **brightness trim** between 25% and 150%. At 100% the level stays the same. |
+| Adjust the room for now | Use the brightness slider. If the room is off, moving the slider turns it on. The selected level bypasses the room and daylight adjustments but keeps individual trims. The next scene uses the adjustments again. |
+
+For example, a steady 40% scene with a room adjustment of +10 becomes 50%. A bulb trimmed to 80% then runs at 40%. Light Manager keeps the final level between 1% and 100% for dimmable lights. Switching a light off is a separate action.
+
+Day and night settings blend through civil twilight based on the sun at your location. Static scenes adjust once a minute during the transition. Changing scenes pick up the new level on their next step.
+
+### Colour and movement
+
+- **Main lights** can have a separate colour setting for colour-capable bulbs. For example, **Listening** uses 6% warm white on plain main lights, 12% on colour main lights and 34% on accents.
+- **White-only main lights** can follow the main setting, dim to their own level or switch off for the scene. When colour main lights have separate settings, use the main brightness for the white bulbs.
+- **Changing colours** can move along the lights, appear at random or change together. Choose a speed. **Breathe** varies the brightness in sync or in turns.
+- **Flicker** varies each light’s brightness at irregular intervals instead of using **Breathe**. Choose Slow, Medium or Fast. A compatible bulb can use its own candle or fire effect.
+
+### Built-in scenes
 
 The **27 built-in scenes** are grouped by use. Rooms with white lights alone can use the everyday whites and Dinner.
 
@@ -38,19 +55,29 @@ The **27 built-in scenes** are grouped by use. Rooms with white lights alone can
 Only Fireplace uses Flicker by default. Movie night, Aurora and Fireplace switch white-only main lights off.
 For colour parts that specify a fallback white, tunable lamps use that white within their supported range.
 
-- **Hue and HA scene colours**: tiles, card buttons and the Auto button show a starred Hue or Home Assistant scene's colours. Home Assistant scenes give them from their own settings; Hue doesn't share a scene's colours with Home Assistant, so Light Manager reads the room's lights a few seconds after the scene is shown (from Light Manager, the Hue app or anywhere else) and keeps the latest look per room. Until then the tile says "Colours show after it's used once".
+### Hue and Home Assistant scene colours
+
+Home Assistant scenes can supply colours from their saved settings. Hue doesn’t share those colours directly. Light Manager reads the lights a few seconds after the scene runs and remembers the latest colours for each room. Until then the tile says **Colours show after it’s used once**.
 
 ## Plans and controls
 
-- **Daily plan or default scene**: a room runs a daily plan, or instead one default scene (a Light Manager, Hue or Home Assistant scene; Hue smart scenes are listed first, as Hue changes them through the day). *Auto* everywhere (cards, pop-up, the select entity, switches, motion sensors, "Back to Auto" after media stops, taking a room back) means what the plan or default scene says now. A Hue or HA default is starred in the room automatically; the room's brightness adjustment doesn't apply to it. The select option is still `Auto` and the service action is still `auto`.
+**Auto** follows the room’s daily plan or its single default scene. You can use a Light Manager scene, a Hue scene or a Home Assistant scene as the default. Hue smart scenes appear first because Hue changes them through the day.
+
+Choosing a Hue or Home Assistant default automatically stars it in that room. The room’s brightness adjustment doesn’t apply to these external scenes. Review all their targets, including lights outside the room.
+
 - The [seven plans](FEATURES.md#daily-plans) use steady whites. The setup guide suggests a plan by room name and keeps an existing choice.
 - A new room gets its plan scenes as favourites. Extras depend on the plan and available bulbs. For example, a colour Bedroom adds Listening and Bedtime, a colour Bathroom adds Spa and a Kitchen adds Dinner. Party is available separately.
 - Upgrades refresh unedited defaults. An assigned **Kitchen & bathroom** plan keeps its rooms and periods. To use the separate plans, open each room and choose **Change** beside its daily plan. A missing scene can prevent an automatic plan update.
 - **Settings → Restore defaults** resets built-in scenes, plans and room favourites. It keeps your rooms, assignments and custom presets. You can undo the reset.
-- **Schedules**: time-of-day periods (fixed time, or sunrise/sunset/dawn/dusk ± offset) that set each room's scene. A room's lights that are already on can fade along to the new scene.
-- **Controls** (switches & sensors): link TV/media players (playing/paused/idle/off → scene, Auto or off), and any HA device trigger (Hue, ZHA, Zigbee2MQTT, Z-Wave remotes…), event entities, entity state changes, motion sensors or raw triggers to rooms with preset actions: toggle, on, off, set scene, cycle scenes, brighter/dimmer, Auto. Every scene picker also lists the Hue and Home Assistant scenes starred in the control's room (for a control across several rooms, those starred in all of them; Hue smart scenes first). If one is later unstarred, the Rooms page shows a Fix hint; a room that can't show it is left as it is (On uses the room's own scene instead).
-- Each room gets a `select.<room>_scene` entity (Auto + scenes) for dashboards and voice.
-- Logbook entries explain why lights changed ("Lounge: Relax (plan: Everyday)", "Study light changed outside Light Manager"), and **Download diagnostics** reports only collection counts. [Read the privacy guidance](../SECURITY.md) before sharing information.
+- Each period can start at a fixed time or at sunrise, sunset, dawn or dusk with an optional offset. See [Everyday on late summer evenings](FEATURES.md#daily-plans) for how skipped steps appear.
+- Each room has a `select.<room>_scene` entity for dashboards and voice. See [dashboard examples](DASHBOARDS.md#other-cards).
+- The logbook can explain why lights changed. **Download diagnostics** reports collection counts only. [Read the privacy guidance](../SECURITY.md) before sharing anything.
+
+### Switches and remotes
+
+A button can toggle a room, switch it on or off, set or cycle scenes, adjust brightness or return to **Auto**. You can use device triggers, event entities, entity state changes and raw triggers. When linking a button, press it so Light Manager can identify the device and, where supported, the button press.
+
+A control can use an external scene starred in every room it controls. If you later remove a star, look for **Fix** in **Rooms**. A room that can no longer use the scene stays as it is for a scene action. An **On** action uses the room’s own scene instead.
 
 ### Control settings
 
@@ -83,27 +110,45 @@ For example, +30 takes a 25% scene to 55% during the day before room adjustments
 The extra points fade to zero through civil twilight. An absolute slider level bypasses both adjustments.
 
 ## Panel
-- **Rooms**: hints for things that need attention, room cards with a one-tap *Auto* and favourite scenes, and a room page with what's on now and next, scenes, the daily plan, linked switches & sensors (with suggestions found in the area) and lights.
-- **Favourite scenes**: stars on the Scenes page make a scene a favourite in all rooms (or the rooms you pick). Stars in a room's scene list are just for that room; drag to set the order on cards. There's no limit; cards scroll or page through them. A room with no favourites shows suggestions.
-- **Hue and Home Assistant scenes**: a room's scene list also offers the room's Hue scenes (including smart scenes) and HA scenes, under "From Hue and Home Assistant". Starring one adds it to that room only; then it works from the room, its cards, its scene selector and `light_manager.run_action` (`action: external_scene`, `scene_entity: scene.x`).
-- **Set up** a room in about a minute: confirm lights → pick a daily plan (the *Everyday* starter or an existing one) or a default scene → tick the switches and sensors found in its area.
-- **Press-to-detect** when linking a button: press it and Light Manager picks the device (and press, where it can tell).
-- **Possible conflicts**: the room page (and the setup guide) lists automations, scripts, scenes and Adaptive Lighting switches that switch the room's lights or use its switches, with Open and Disable/Enable. When a light is taken over, the card names the automation or script that did it.
-- **Live preview** lets one panel at a time try a scene on the room's lights. Cancel or disconnect restores the room. Turning the room off or choosing another scene ends the preview and keeps your new choice. Stop previewing a room before including it in Apply to rooms. Undo applies only to the latest bulk change.
-- **Fast-change note** in the scene editor: colours changing every 3 s or less, a Breathe of 6 s or less, or Flicker send a lot of commands, so lights may lag. When the lights concerned are Hue lights, it also suggests a Hue dynamic scene (which runs on the bridge) and links to the room's Hue scenes.
-- **Settings → Network health**: how each light network (each Hue bridge, the Zigbee coordinator, MQTT) keeps up with Light Manager's commands. Changing scenes are slowed only while a network is busy, and the scenes sending the most are noted on their tiles and in the scene editor, which also estimates a scene's commands a second and suggests lighter settings.
-- **Settings → Backup** — Export your configuration or select a file to preview it. Compare the room, scene, plan and control counts and review any items that would be skipped. **Skip and replace** imports only the valid entries. Missing sections and sections containing only invalid entries block replacement. Each import or restore of defaults replaces the previous Undo copy, so export first if you want to keep an older setup.
+
+| Where to look | What you can do |
+| --- | --- |
+| **Rooms** | Check the current scene, upcoming changes and device warnings. Choose **Set up** to select lights, a plan or default scene and optional controls. |
+| **Rooms → All scenes…** | Star favourites for this room and drag to reorder them. Scroll to **From Hue and Home Assistant** to add external scenes. Rooms without favourites show suggestions. |
+| **Scenes** | Star a scene for all rooms or selected rooms. Open the editor to change the shared scene. |
+| **Possible conflicts** | Check for automations, scripts, scenes and Adaptive Lighting switches that use the same lights or switches. Review what else an automation does before disabling it. |
+| **Settings → Network health** | Check which bridge or network is busy and which scenes send the most commands. Light Manager can slow changing scenes while a network is busy. |
+| **Settings → Backup** | Export settings or preview a replacement. Check the room, scene, plan and control counts before confirming. |
+
+**Preview changes real lights.** Fast changes can trigger seizures in people with photosensitive epilepsy. Only one panel can preview a room at a time. Cancel or disconnect to restore the previous look. Turning the room off or picking another scene ends the preview and keeps that choice. Stop previewing before using **Apply to…**. Undo covers only the latest bulk change.
+
+**If colours lag**, try a slower effect. The editor flags colour changes every three seconds or faster, Breathe cycles of six seconds or less and Flicker. For Hue bulbs, a Hue dynamic scene can run on the bridge.
+
+**Before importing**, export your current settings. **Skip and replace** imports valid entries only. Missing sections or sections containing only invalid entries block replacement. An import or restore of defaults replaces the previous Undo copy. Use a full Home Assistant backup to keep photos and runtime state.
 
 ## Lights switched on elsewhere
-When a light in a room is switched on by something other than Light Manager, Light Manager gives it the room's current scene by default. Settings › General has two choices:
+By default, a plain switch-on or toggle uses the room’s current scene. A command that also sets brightness, colour, an effect or a scene can count as a manual change. When a device switches on outside Home Assistant, Light Manager compares its settings with those it had when it switched off.
+
+In **Settings → General**, choose the behaviour for each source separately.
 
 - **Switched on from Home Assistant**: dashboards, automations, scripts and voice assistants connected to Home Assistant.
 - **Switched on outside Home Assistant**: when lights are turned on from outside Home Assistant, for example the Hue app, a remote paired straight to the lights, or a voice assistant or other service linked to them directly.
 
-Each can be **Give them the room's scene** or **Leave them as they come on**. A light that is left is shown as changed outside Light Manager until it goes off or is taken back, and the room's logbook says why. A Hue app scene is always left alone, and a light coming back after a power cut always gets the room's scene.
+Each can be **Give them the room's scene** or **Leave them as they come on**. A light that is left is shown as changed outside Light Manager until it goes off or is taken back, and the room's logbook says why. Light Manager treats a recognised Hue scene recall as an outside change. It treats a bulb returning from unavailable as a power return and can reapply the room’s scene.
 
 ## Automation actions
-Choose one example for your automation and replace the example room, area or light with your own. Use the scene name shown in Light Manager.
+
+> **Check the target before running an action.** For `apply_scene` and `run_action`, a light identifies its room. The command can affect every managed light in every enabled room containing that bulb. To hand back just one light, use `resume` with only its light entity as the target.
+
+| Action | When to use it |
+| --- | --- |
+| `light_manager.apply_scene` | Set a Light Manager scene and choose how long to hold it. |
+| `light_manager.resume` | Release a room’s held scene and outside changes, or return specific lights to management. Set `apply: false` to clear the override without sending an immediate light command. |
+| `light_manager.run_action` | Use the same room commands as controls and dashboards, including brightness, Auto and starred external scenes. |
+
+These YAML snippets are entries in a Home Assistant automation’s `actions` list. Replace the example names and IDs with your own. Use a room name under `data.room` or an area ID under `target.area_id`.
+
+### Hold a scene and return to Auto
 
 ```yaml
 # Film starts: Movie night until handed back
@@ -130,11 +175,55 @@ Choose one example for your automation and replace the example room, area or lig
   data: { room: Bedroom, scene: Night, hold: until_next_period, only_if_on: true }
 ```
 
-`hold`: `until_off` (default), `until_next_period`, `duration` (with `duration:`), `until_released`. `light_manager.run_action` (toggle/on/off/scene/cycle/dim_up/dim_down/brightness with `level:`/auto) accepts the same targets and scene names.
+The `only_if_on` check applies to the **room**. It skips an entirely dark room. If one light is on, the scene can turn on other lights in the room.
+
+| `hold` value | When the hold ends |
+| --- | --- |
+| `until_off` | When the room switches off. This is the default. |
+| `until_next_period` | At the next period of the room’s plan, or when the room switches off. |
+| `duration` | After the requested interval, or when the room switches off. Include `duration` as shown below. |
+| `until_released` | When explicitly released or replaced. This hold survives switching the room off. |
+
+```yaml
+# Use Reading for 20 minutes
+- action: light_manager.apply_scene
+  data:
+    room: Study
+    scene: Reading
+    hold: duration
+    duration:
+      minutes: 20
+```
+
+### Run a room command
+
+```yaml
+# Set the room to 60% and keep each light’s trim
+- action: light_manager.run_action
+  data:
+    room: Lounge
+    action: brightness
+    level: 60
+```
+
+```yaml
+# Star this external scene in the lounge first
+- action: light_manager.run_action
+  data:
+    room: Lounge
+    action: external_scene
+    scene_entity: scene.lounge_evening
+```
+
+Other `action` values are `toggle`, `"on"`, `"off"`, `scene`, `cycle`, `dim_up`, `dim_down` and `auto`. Quote `"on"` and `"off"` so YAML treats them as text. Use `action: scene` with the scene name in `scene`. For `dim_up` or `dim_down`, `step` sets the relative change. For `brightness`, `level` sets the absolute percentage from 1 to 100.
 
 Settings and runtime state are stored separately. See [where state lives](ARCHITECTURE.md#where-state-lives) for backup and storage details.
 
 ## Common questions
+
+**Why can’t I find a colour scene?** Check that the room includes a colour-capable light. For an all-white room, try **Reading**, **Dinner** or one of the other steady white scenes.
+
+**Why didn’t the lights come on when the plan changed?** A plan sets the scene for lights that are already on. To switch a room on, use a control or an automation.
 
 **Why did the plan skip a light?** A light changed outside Light Manager can stay under manual
 control. Check the room status and use **Take back** when you want the plan to control it again.

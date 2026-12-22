@@ -28,11 +28,19 @@ working tree edits. Unzip the package into an empty directory and check that it 
 only `custom_components/light_manager/`. Use that copy for the installation test.
 Keep the checksum with the test results so you can distinguish builds with the same version.
 
+The manual source link in [the install guide](INSTALL.md#manual-installation) pins a commit.
+Before a release, compare the integration in that snapshot with the proposed commit using
+`git diff --exit-code <snapshot> HEAD -- custom_components/light_manager`.
+If the files differ, point the link at the tested integration commit and check again.
+The enclosing ZIPs have different layouts. Compare their extracted integration files.
+
 ## Test in an isolated Home Assistant instance
 
 Use an empty test profile with synthetic lights, then a backed-up profile for upgrade testing.
 Test the minimum supported Home Assistant version and the latest supported stable version.
-Keep a record of exact versions, commit and results.
+Keep a record of exact versions, commit and results. The latest automated test environment
+uses Home Assistant 2026.10.4. It predates Marketplace. Record the separate Marketplace
+installation check on a current version before inviting testers.
 
 - Copy the entire `custom_components/light_manager/` directory. Restart, add the integration,
   open the sidebar and set up a room. Confirm the six cards appear without extra resources.

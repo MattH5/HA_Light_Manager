@@ -12,7 +12,6 @@ Light Manager follows [semantic versioning](https://semver.org). Each release on
   room action starts. Ask browsers to avoid caching private scene photos.
 - Resume an eligible music scene when TV returns to Auto. Ignore a missing scene or
   a music control set to turn lights off during handover.
-
 - Choose the inputs that trigger a media scene and set a delay for each player state.
   TV can take priority over music in shared rooms and hand back when it stops.
   An optional power sensor can confirm that the TV switched off.
@@ -54,8 +53,8 @@ without writing automations. Everything runs inside Home Assistant: no add-on, n
 - Listening slowly shifts between indigo and rose. Chill keeps warm light on faces while lamps change colour.
   Party changes faster on lamps than overhead. Movie night stays steady and Fireplace alone uses Flicker.
 - Upgrades refresh unedited defaults and preserve room favourites. New favourites suit each plan and its lights.
-- A scene sets main lights, colour-capable main lights and accent lights separately. White-only lights always get a
-  matching white. In colour scenes, **white-only bulbs** (plain white downlights) can follow the main lights, be dimmed
+- A scene sets main lights, colour-capable main lights and accent lights separately. Tunable white lights can use a
+  fallback white. In colour scenes, **white-only bulbs** (plain white downlights) can follow the main lights, be dimmed
   further (in scenes without colour main lights), or switch off so the colour lamps lead.
 - **Changing colours:** a palette that moves along the lights, picks at random or changes all together, at a speed
   from Slow drift to Fast. **Breathe** dims to a chosen depth and back, on any part. **Flicker** gives each light

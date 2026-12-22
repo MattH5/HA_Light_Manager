@@ -14,4 +14,4 @@ For example, setting up a room, trying a scene, tapping Auto or using a remote.
 What worked well? Where did you get stuck, or what did you expect to happen?
 
 **What were you using?**
-Light Manager and Home Assistant versions, light brand, connection and device or browser, if relevant.
+Include your Light Manager and Home Assistant versions and how you installed it (Marketplace, HACS or manual download). For lighting issues, add the light brand and how it connects. For display issues, add the device and browser or app.

@@ -8,12 +8,12 @@ Pick a scene for a room or let the lights follow a daily plan. You can set up yo
   <a href="docs/images/readme/scenes-and-plans.png"><img src="docs/images/readme/scenes-and-plans.png" width="560" alt="Lounge scenes in dark mode beside the Everyday lighting plan in light mode"></a>
 </p>
 
-- 🌅 [Seven daily plans for different rooms](#automatic-daily-scenes)
+- 🌅 [Daily lighting plans that follow the clock and sunrise or sunset.](#automatic-daily-scenes)
 - ⭐ [27 scenes and room favourites](#favourite-scenes)
-- 🎨 [Scene editor and colour effects](#scene-editor)
+- 🎨 [Simple room-agnostic scene editor. Make it once, use it all rooms](#scene-editor)
 - 📺 [TV and music controls](#tv-and-music)
-- 🎛️ [Switches, remotes and sensors](#switches-and-sensors)
-- 📱 [Build a dashboard with room cards](#light-manager-cards)
+- 🎛️ [Easily assign switches, remotes and motion sensors.](#switches-and-sensors)
+- 📱 [Dashboard cards included and a helpful "Make a dashboard" feature](#light-manager-cards)
 - 💡 [Hue and Home Assistant scenes](#hue-and-home-assistant-scenes)
 - 🔍 [Check for automation conflicts](#existing-automations)
 

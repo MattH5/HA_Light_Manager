@@ -2,7 +2,7 @@
 
 Last updated for 1.1.0 (public beta), defaults v11, Everyday timing correction.
 
-Start with the [contributor guide](../CONTRIBUTING.md) for installation and checks.
+For installation, see [Install Light Manager](INSTALL.md). For local development and tests, start with the [contributor guide](../CONTRIBUTING.md).
 Use this map to follow one change from the panel or a control to the lights and back.
 
 [Modules](#modules) · [State](#where-state-lives) · [Flows](#data-flows) ·
@@ -10,6 +10,11 @@ Use this map to follow one change from the panel or a control to the lights and 
 [Tests](#tests-and-checks)
 
 ## Trace a room command
+
+For the public action names, target rules and examples, see [Automation actions](REFERENCE.md#automation-actions).
+`_rooms_from_call` resolves a light target to all matching enabled rooms through `engine.resolve_rooms`.
+`handle_resume` takes a separate path for light-only targets. It checks those entities and calls
+`async_resume_lights` without clearing the room’s held scene.
 
 1. A dashboard card calls `light_manager.run_action` through `__init__.py`. The admin panel
    uses `ws_run` in `websocket_api.py`. A linked switch enters through `engine_controls.py`.
@@ -559,8 +564,10 @@ select entities each time the dashboard loads.
   specs the fingerprints come from), `test_network_health.py` (stats, states, throttle and recovery with fake time,
   slots, re-checks, flags, Repairs, and one engine run from healthy to throttled to recovered with late reports and
   "bridge busy" / Zigbee delivery errors), feature tests per area, `test_review_fixes.py`, `test_concurrency.py` and `test_ordering.py` (races and leaks).
-  `test_defaults_v9.py` checks local and sunset routines, mixed bulb commands, room favourites,
-  effects and migration collisions. The panel smoke checks use the same presets for setup suggestions.
+  `test_defaults_v9.py` covers defaults through v11 despite its filename. It checks local and sunset
+  routines, mixed bulb commands, room favourites, effects and migration collisions. The Everyday
+  tests cover a late sunset, a tie with Evening, edited periods and the following day.
+  The panel smoke checks use the same presets for setup suggestions and the skipped-period display.
   `test_light_groups.py` covers native On and Off, fallback batches, room discovery and Hue zone safety.
   `test_room_commands.py` covers relay cancellation, a reused room ID, partial group reports, preview retries
   and an Off while restoring a pair of dynamic scenes.

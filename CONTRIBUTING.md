@@ -18,6 +18,7 @@ Frontend sources live under `frontend/src/`. The table lists starting points for
 | Preview or Undo | `engine_snapshots.py`, `websocket_api.py` | `test_concurrency.py`, `test_imports.py` |
 | Media priority, sensor timers or control switches | `engine_media.py`, `engine_controls.py`, `switch.py` | `test_control_priorities.py`, `test_room_actions.py` |
 | Group reports or held scenes after restart | `engine_detect.py`, `sender.py` | `test_member_reports.py` |
+| Daily plan timing or skipped periods | `engine_plans.py`, `defaults.py`, `views/plans.ts` | `test_defaults_v9.py` and the plan timeline in `tools/smoke/run.cjs` |
 | Stored field or default | `store.py`, `migrations.py`, `defaults.py` | `test_storage.py`, `test_defaults_v7.py`, `test_defaults_v9.py` |
 | Panel or card | `store.ts`, `views/`, `cards/` | `tools/smoke/run.cjs`, `test_card_dots.py` |
 | Setup, unload or services | `__init__.py`, `config_flow.py`, `services.yaml` | `test_lifecycle.py`, `test_engine.py` |
@@ -39,6 +40,11 @@ python -m pytest -q tests
 For compatibility checks, use separate environments with Python 3.12 and
 `requirements_test_min.txt` (HA 2025.1.0), or Python 3.14 and `requirements_test_recent.txt`
 (HA 2026.10.4). The default Python 3.13 environment uses HA 2026.2.3.
+
+For a documentation change, run `python -m pytest -q tests/test_release_metadata.py`.
+Check the modified pages at phone and desktop widths. When changing headings, follow links
+from other guides and the cards. The cards link directly to [Light Manager cards](README.md#light-manager-cards).
+Check action examples against `services.yaml` and the schemas in `__init__.py`.
 
 For an ordering bug, pause a mocked service with an event, issue the competing action, then
 release the first one. Assert the actual targets and parameters and check for late sends.

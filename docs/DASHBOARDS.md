@@ -3,12 +3,46 @@
 [Back to Light Manager](../README.md) · [Feature tour](FEATURES.md)
 
 ## Make a dashboard
-**Quick start:** Rooms tab → **Make a dashboard** (also in Settings). Pick a card per room, drag to order, choose a
-new dashboard or a new tab in an existing one, and create. Undo is offered straight after; other tabs are never changed.
 
-**Automatic section:** on Home Assistant 2026.11+, *Add section* → **Light Manager rooms** (under the community sections)
-adds a section that regenerates on load, so new and renamed rooms appear by themselves. Its settings pick a heading,
-all rooms or only some, the order and the card style per room. The dashboard maker can write one too (HA 2025.12+).
+Light Manager includes its own cards. You don’t need to download them separately, register a resource or write YAML.
+
+1. Open **Light Manager → Rooms → Make a dashboard**. You can also start in **Settings**.
+2. Choose a card for each room. Pick **Leave out** for rooms you don’t want and drag the others into order.
+3. Choose a new dashboard or a new tab on an existing dashboard.
+4. Check the preview and select **Create**. You can use **Undo** straight afterwards. Other tabs stay as they are.
+
+[Compare cards](#light-manager-cards) · [Automatic sections](#automatic-sections) · [Other cards](#other-cards)
+
+## Light Manager cards
+
+To add a single card, edit a Home Assistant dashboard, choose **Add card** and search for **Light Manager**. Pick a room in the card editor.
+
+| In the card picker | In Make a dashboard | How to use it |
+| --- | --- | --- |
+| Light Manager room | Room button | Tap to switch the room on or off. Tap **+** for scenes, brightness and warmth. |
+| Light Manager room with brightness | Room button with brightness | Drag sideways to dim. Tap the icon to switch the room or **+** for more controls. |
+| Light Manager toggle | Small toggle | Tap the bulb to switch the room. Hold for scenes. |
+| Light Manager toggle · room icon | Small toggle · room icon | Same controls, with the room’s own icon. |
+| Light Manager scene buttons | Scene buttons | Adjust brightness above the favourites. Swipe for more scenes. |
+| Light Manager controls | Full controls or Compact controls | Show **Auto** and favourites with or without the brightness bar. |
+
+Open **All scenes…** in a room to star favourites and drag them into order. **Auto** returns to the daily plan or default scene. The brightness slider keeps the room under Light Manager control. The warmth slider changes lights directly and can put them in **Manual**.
+
+<p align="center">
+  <a href="images/readme/cards.png"><img src="images/readme/cards.png" width="330" alt="Dashboard with favourite scenes, a slider and a compact room button"></a>
+</p>
+
+## Automatic sections
+
+Use an automatic section to include new rooms when the dashboard reloads. Choose which rooms to show, their order, the heading and the card style for each room.
+
+- **Home Assistant 2026.11 or later** — Edit a sections dashboard and choose **Add section → Light Manager rooms** under community sections.
+- **Home Assistant 2025.12 or later** — Create the section with **Make a dashboard** or use the optional YAML below. The section’s visual editor is available from 2026.10.
+- **Earlier versions** — Use individual cards.
+
+### Optional section YAML
+
+Replace `area_study` with your room ID. Find it in the `room_id` attribute of the room’s scene selector under **Developer tools → States**. To show just the rooms you specify, set `only_listed: true`.
 
 ```yaml
 strategy:
@@ -20,10 +54,9 @@ strategy:
   only_listed: false        # true = only the rooms listed
 ```
 
-## Light Manager cards
-The integration includes its own cards. No separate download or dashboard resource is needed. Add them from the dashboard card picker
-("Light Manager room", "Light Manager room with brightness", "Light Manager toggle", "Light Manager toggle · room icon", "Light Manager scene buttons", "Light Manager controls"); each has an editor with a room picker.
-Tap a room icon to toggle it. Use **+** to open scenes, or hold a small toggle. For manual setup, copy one example at a time and replace the example entity with the scene picker for your room.
+## Optional card YAML
+
+Copy one example into the card editor and replace `select.study_scene` with your room’s scene selector. These examples use an entity ID, unlike the room ID in the automatic section above.
 
 ```yaml
 type: custom:light-manager-room-card     # pill: tap toggles, + opens scenes/brightness/warmth
@@ -56,17 +89,17 @@ entity: select.study_scene
 brightness: true                         # 48px brightness bar; false gives Compact controls (one row)
 ```
 
-The pop-up offers brightness, warmth, *Auto* and every scene for the room. Turning a room on uses its current
-scene. The brightness slider uses Light Manager and keeps the room under management.
-The warmth slider calls the lights directly and can mark them as changed by hand.
-
 ## Other cards
-Light Manager adds entities that work with standard cards — no custom card needed. The examples below were tested with the tile card, Bubble Card 3.2.0, Hue-Like Light Card 1.12.1 and Mushroom 5.2.3:
-- `select.<room>_scene`: scene picker for the room. **Auto** hands the room back to its daily plan or default scene; it shows **Manual** after something else changed a light, so picking a scene re-applies it.
-- Each control gets a `switch` named **Light Manager** followed by the control name. Search for the name
-  in the entity picker and add it to a dashboard. Switching it off disables the control and cancels
-  its pending timers. The lights keep their current state.
-- `scene.lm_<room>_<scene>`: one per room and scene (the `lm_` prefix avoids clashing with Hue/HA scenes of the same name), with a picture (generated from the scene's colours, or a photo you add in the scene editor). Activating it applies the Light Manager scene with room brightness, main/accent parts and hold rules. Eligible Light Manager scenes are enabled by default. Favourites control their placement in lists and cards.
+
+You can use Light Manager entities in standard Home Assistant cards and third-party cards. Entity IDs can vary. Look yours up under **Developer tools → States** before copying these examples.
+
+| Entity | Use |
+| --- | --- |
+| `select.<room>_scene` | Choose **Auto**, a Light Manager scene or a starred external scene. **Manual** indicates an outside change. |
+| Control switch | Search for **Light Manager** and the control name. Switching it off cancels pending timers and leaves the lights as they are. |
+| `scene.lm_<room>_<scene>` | Activate a scene with its room settings and hold rules. Use its generated picture or a photo from the scene editor. |
+
+The examples use the built-in tile card, Hue-Like Light Card 1.12.1, Bubble Card 3.2.0 and Mushroom 5.2.3. Install only the third-party cards you choose. A third-party slider targeting a `light` entity changes it directly and may put it in **Manual**.
 
 ```yaml
 # Built-in tile card with a scene drop-down

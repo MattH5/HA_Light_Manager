@@ -10,6 +10,8 @@ A plan changes the scene as the day goes on. It leaves lights off until you turn
 
 [Open in Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=MattH5&repository=HA_Light_Manager&category=integration) · [Installation guide](INSTALL.md) · [Try it in one room](../README.md#try-it-in-one-room) · [See the features](FEATURES.md)
 
+If you’re using Marketplace, [check the version before installing](INSTALL.md#choosing-the-beta). The manual download also lets you try this exact beta.
+
 ## Beta feedback
 
 Try **Everyday** in one room. Turn the lights on, pick **Reading**, then tap **Auto**.
@@ -41,8 +43,7 @@ photos and links to your home. For security concerns, [follow the private report
   The extra brightness fades out at dusk. A manual slider setting still uses your chosen level.
 - **Everyday** keeps its 10.30 pm Evening scene even on long summer days. It skips any
   sunset step that would start at or after 10.30 pm. Custom plans and edited periods keep their timings.
-- **Grouped lights and startup** get more careful handling of delayed brightness reports and
-  incoming attributes for a held scene. A missing report can trigger one state refresh.
+- **Grouped lights and startup** — Light Manager checks brightness reports from individual bulbs after switching a group on. A missing report can trigger one state refresh. A held scene stays in place while startup reports arrive.
   Actual bulb output and timing depend on the devices and bridge.
 
 ## Before upgrading
@@ -56,7 +57,8 @@ or off. Edited presets are preserved. The 25% minimum applies to built-in daily 
 before room adjustments and light trims. Manually chosen scenes can be dimmer.
 
 If a shared dashboard action no longer works, check that the user can control all lights and
-relays in that room. Review any linked external scenes for targets outside the room.
+relays in that room. [Check the scope of room actions](REFERENCE.md#automation-actions) and review external scenes for targets outside the room.
+
 The built-in icon is available from Home Assistant 2026.3. Earlier versions may show a placeholder.
 
 **Preview changes real lights.** Choose steady scenes if anyone is sensitive to flashing lights.
