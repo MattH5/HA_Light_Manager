@@ -1,4 +1,4 @@
-"""Build a deterministic manual-install ZIP from the committed integration only."""
+"""Build a deterministic manual or Marketplace ZIP from the committed integration."""
 
 from __future__ import annotations
 
@@ -55,14 +55,19 @@ def committed_files(commit: str) -> dict[str, bytes]:
     return files
 
 
-def build(output: Path) -> Path:
+def build(output: Path, *, marketplace: bool = False) -> Path:
     commit = git("rev-parse", "HEAD").decode().strip()
     files = committed_files(commit)
     version = json.loads(files[COMPONENT + "manifest.json"])["version"]
     if not re.fullmatch(r"\d+\.\d+\.\d+", version):
         raise ValueError("Expected a stable three-part version")
     output.mkdir(parents=True, exist_ok=True)
-    path = output / f"light-manager-{version}.zip"
+    if marketplace:
+        # Marketplace extracts straight into custom_components/light_manager/.
+        files = {name.removeprefix(COMPONENT): data for name, data in files.items()}
+        path = output / "light_manager.zip"
+    else:
+        path = output / f"light-manager-{version}.zip"
     # Fixed timestamps and stored entries give identical bytes across zlib versions.
     with ZipFile(path, "w") as archive:
         for name, content in sorted(files.items()):
@@ -74,11 +79,17 @@ def build(output: Path) -> Path:
         if archive.testzip() or {n: archive.read(n) for n in archive.namelist()} != files:
             raise ValueError("Package verification failed")
     print(f"{commit}  {len(files)} files")
-    print(f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}")
+    checksum = f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}"
+    if marketplace:
+        path.with_suffix(".zip.sha256").write_text(checksum + "\n", encoding="ascii", newline="\n")
+    print(checksum)
     return path
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=ROOT / "dist")
-    build(parser.parse_args().output)
+    parser.add_argument("--marketplace", action="store_true",
+                        help="Put manifest.json at the ZIP root and write a SHA-256 file.")
+    args = parser.parse_args()
+    build(args.output, marketplace=args.marketplace)

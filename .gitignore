@@ -20,3 +20,5 @@ secrets.yaml
 *.zip
 coverage.xml
 .coverage*
+
+/dist/*.zip.sha256

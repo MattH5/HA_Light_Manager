@@ -60,3 +60,24 @@ def test_installation_files_and_notices():
     assert json.loads(read(ROOT / "hacs.json"))["homeassistant"] == "2025.1.0"
     lock = json.loads(read(ROOT / "frontend/package-lock.json"))
     assert lock["version"] == lock["packages"][""]["version"] == manifest["version"]
+
+
+def test_marketplace_package(tmp_path):
+    """Marketplace unpacks inside the domain folder, manual installs retain the path."""
+    import hashlib
+    from zipfile import ZipFile
+
+    from tools.build_release import COMPONENT as prefix, build
+
+    manual = build(tmp_path)
+    package = build(tmp_path, marketplace=True)
+    assert package.name == "light_manager.zip"
+    with ZipFile(manual) as source, ZipFile(package) as archive:
+        assert "manifest.json" in archive.namelist()
+        assert all(name.startswith(prefix) for name in source.namelist())
+        assert len(archive.namelist()) == len(source.namelist())
+        for name in source.namelist():
+            assert archive.read(name.removeprefix(prefix)) == source.read(name)
+    checksum = hashlib.sha256(package.read_bytes()).hexdigest()
+    assert package.with_suffix(".zip.sha256").read_text() == f"{checksum}  {package.name}\n"
+    assert build(tmp_path / "again", marketplace=True).read_bytes() == package.read_bytes()

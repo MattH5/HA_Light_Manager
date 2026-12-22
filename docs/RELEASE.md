@@ -34,6 +34,36 @@ Before a release, compare the integration in that snapshot with the proposed com
 If the files differ, point the link at the tested integration commit and check again.
 The enclosing ZIPs have different layouts. Compare their extracted integration files.
 
+## Package for Marketplace
+
+Run `python tools/build_release.py --marketplace` in a clean checkout. The result is
+`dist/light_manager.zip` with `manifest.json` at its root. Marketplace extracts directly
+inside `custom_components/light_manager/`. Keep the manual ZIP separate. Compare the
+extracted files, scan them and test setup before publishing.
+
+Once a release and matching tag exist, run **Actions → Attach Marketplace ZIP → Run workflow**
+on `main` with the SHA-256 from the tested Marketplace build. It checks that the current
+integration and licence match the tag, verifies the build and attaches the ZIP and checksum.
+It will not create a release or overwrite an existing asset.
+
+### Enable downloads for a stable release
+
+The 1.1.0 beta uses GitHub source archives. Adding an asset does not change that choice.
+When only pre-releases exist, a default install can request a release named `main`.
+Keep ZIP mode off on that branch until the stable release and its asset are ready.
+
+1. Include `"zip_release": true` and `"filename": "light_manager.zip"` in the **stable
+   tag's** `hacs.json`. Prepare the tag from the reviewed packaging commit before
+   advancing `main`. Keep published tags unchanged.
+2. Attach the verified package and checksum to the draft release before publishing.
+   The workflow checks the integration and licence, so packaging metadata can differ.
+3. Verify a clean default installation and an upgrade in Marketplace. Confirm that GitHub
+   served `releases/download/vX.Y.Z/light_manager.zip`. Keep the same asset name for
+   subsequent releases. Check older pre-releases separately before advertising support.
+4. In the GitHub release API read `download_count` on `light_manager.zip` only.
+   Record verification downloads. Retries, manual downloads and updates can count too.
+   Source downloads are excluded. No tracking is added to the integration.
+
 ## Test in an isolated Home Assistant instance
 
 Use an empty test profile with synthetic lights, then a backed-up profile for upgrade testing.

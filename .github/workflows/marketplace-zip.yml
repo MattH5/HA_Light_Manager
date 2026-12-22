@@ -1,0 +1,50 @@
+name: Attach Marketplace ZIP
+
+on:
+  workflow_dispatch:
+    inputs:
+      sha256:
+        description: SHA-256 of the tested light_manager.zip for the current version
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  attach:
+    if: github.ref == 'refs/heads/main' && github.repository == 'MattH5/HA_Light_Manager'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Match the integration to its existing tag and the ZIP to the tested build
+        env:
+          EXPECTED: ${{ inputs.sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED" =~ ^[a-f0-9]{64}$ ]]
+          version=$(jq -er .version custom_components/light_manager/manifest.json)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="v$version"
+          git diff --exit-code "refs/tags/$tag" HEAD -- custom_components/light_manager LICENSE
+          python3 tools/build_release.py --marketplace
+          cd dist
+          echo "$EXPECTED  light_manager.zip" | sha256sum --check -
+          sha256sum --check light_manager.zip.sha256
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+      - name: Attach files without replacing assets or changing release status
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release view "$TAG" --json tagName --jq .tagName | grep -Fx "$TAG"
+          gh release upload "$TAG" \
+            'dist/light_manager.zip#Marketplace package (extract inside custom_components/light_manager)' \
+            dist/light_manager.zip.sha256
+          gh release view "$TAG" --json assets --jq '.assets[] | [.name, .digest, .downloadCount] | @tsv'
