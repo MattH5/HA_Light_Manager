@@ -21,7 +21,7 @@ strategy:
 ```
 
 ## Light Manager cards
-The integration ships its own cards (no resource to add, no HACS needed). Add them from the dashboard card picker
+The integration includes its own cards. No separate download or dashboard resource is needed. Add them from the dashboard card picker
 ("Light Manager room", "Light Manager room with brightness", "Light Manager toggle", "Light Manager toggle · room icon", "Light Manager scene buttons", "Light Manager controls"); each has an editor with a room picker.
 Tap a room icon to toggle it. Use **+** to open scenes, or hold a small toggle. For manual setup, copy one example at a time and replace the example entity with the scene picker for your room.
 
@@ -86,7 +86,7 @@ icon_tap_action: { action: perform-action, perform_action: scene.turn_on, target
 ```
 
 ```yaml
-# Hue-Like Light Card (HACS, tested with v1.12.1). Tap the room title for the Hue-style scene screen.
+# Hue-Like Light Card (separate download, tested with v1.12.1). Tap the room title for the Hue-style scene screen.
 # Scenes are listed alphabetically unless you set the card's scene order option.
 type: custom:hue-like-light-card
 title: Study

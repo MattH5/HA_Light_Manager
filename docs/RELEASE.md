@@ -60,9 +60,15 @@ Tag the approved commit with
 `vX.Y.Z`, publish the notes, verified ZIP and checksum and verify a fresh install from the published
 version. Keep device testing and publication separate from unattended builds.
 
+## Check Marketplace installation
 
-Once public, test installation as a [HACS custom repository](https://www.hacs.xyz/docs/faq/custom_repositories/).
-For a default catalogue submission, meet the [integration requirements](https://www.hacs.xyz/docs/publish/integration/)
-and pass the [HACS action](https://www.hacs.xyz/docs/publish/action/) for `integration` without
-ignoring checks, as well as hassfest. Follow the [inclusion process](https://www.hacs.xyz/docs/publish/include/)
-separately. Only advertise an installation route after it works.
+On Home Assistant 2026.11 or later, test both the README link and
+[Add from link](https://www.home-assistant.io/integrations/marketplace/#custom-repositories)
+with a fresh profile and the public repository. Record the version or commit offered by default.
+Check the pre-release separately. Confirm that the manual source download contains the same
+integration files as the packaged ZIP. Check setup, updates and removal.
+
+For Home Assistant 2025.1 to 2026.10, check the manual install and the
+[legacy HACS custom repository](https://www.hacs.xyz/docs/faq/custom_repositories/) route.
+Catalogue submission is separate. Follow the [Marketplace publishing guide](https://contributors.home-assistant.io/marketplace/)
+and run the required catalogue checks and hassfest before submitting.

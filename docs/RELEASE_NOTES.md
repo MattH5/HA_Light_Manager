@@ -8,7 +8,7 @@ Choose from 27 scenes and seven daily plans. Put the main lights and accent ligh
 levels, star your favourites and switch between them from the sidebar or a dashboard.
 A plan changes the scene as the day goes on. It leaves lights off until you turn them on.
 
-[Install Light Manager](INSTALL.md) · [Try it in one room](../README.md#try-it-in-one-room) · [See the features](FEATURES.md)
+[Open in Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=MattH5&repository=HA_Light_Manager&category=integration) · [Installation guide](INSTALL.md) · [Try it in one room](../README.md#try-it-in-one-room) · [See the features](FEATURES.md)
 
 ## Beta feedback
 

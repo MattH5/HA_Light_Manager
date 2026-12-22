@@ -2,7 +2,7 @@
 
 Pick a scene for a room or let the lights follow a daily plan. You can set up your lights, create scenes and choose when they change, all from the Home Assistant sidebar.
 
-**1.1.0 beta** · [Install](docs/INSTALL.md) · [Try it in one room](#try-it-in-one-room) · [Release notes](docs/RELEASE_NOTES.md) · [Give feedback](docs/RELEASE_NOTES.md#beta-feedback)
+**1.1.0 beta** · [Open in Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=MattH5&repository=HA_Light_Manager&category=integration) · [Installation guide](docs/INSTALL.md) · [Try it in one room](#try-it-in-one-room) · [Release notes](docs/RELEASE_NOTES.md) · [Give feedback](docs/RELEASE_NOTES.md#beta-feedback)
 
 <p align="center">
   <a href="docs/images/readme/scenes-and-plans.png"><img src="docs/images/readme/scenes-and-plans.png" width="560" alt="Lounge scenes in dark mode beside the Everyday lighting plan in light mode"></a>
@@ -19,7 +19,9 @@ Pick a scene for a room or let the lights follow a daily plan. You can set up yo
 
 ## Try it in one room
 
-You’ll need Home Assistant **2025.1 or later**. Make a full backup, then [install the beta](docs/INSTALL.md).
+Make a full Home Assistant backup first. On **2026.11 or later**, go to **Settings → Marketplace → Add from link** and enter `MattH5/HA_Light_Manager`. Choose **Integration** if asked, then open **Light Manager**, select **Install** and follow the setup prompts.
+
+[See the installation guide](docs/INSTALL.md) for help choosing the beta or installing on Home Assistant **2025.1 to 2026.10**.
 
 1. Open **Light Manager** in the sidebar. Go to **Rooms**, find a room under **Your areas** and tap **Set up**.
 2. Tick the lights you want to use. Choose a daily plan or select **Default scene** for the same scene every time.
