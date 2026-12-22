@@ -51,8 +51,10 @@ Keep a record of exact versions, commit and results.
 Confirm the commit and outstanding limitations with the maintainer. Review visibility,
 branch protection, private vulnerability reporting, dependency alerts, Actions permissions
 and who can push. Set a short description and relevant topics such as `home-assistant`,
-`lighting` and `hacs`. Replace candidate wording in the installation guide and release notes
-when preparing the final commit. Repeat the checks on that commit.
+`lighting` and `hacs`. Match the installation guide and release notes to the release stage.
+Repeat the checks on the final commit. For beta testing, mark the GitHub release as a
+pre-release and attach the install ZIP and its checksum. Confirm the published download
+matches the tested ZIP before inviting testers.
 
 Tag the approved commit with
 `vX.Y.Z`, publish the notes, verified ZIP and checksum and verify a fresh install from the published

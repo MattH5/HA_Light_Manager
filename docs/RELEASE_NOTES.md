@@ -1,6 +1,6 @@
 # Light Manager 1.1.0
 
-Private release candidate for Home Assistant 2025.1 and later.
+**Public beta** for Home Assistant 2025.1 or later. Make a full backup before installing.
 
 ## Start with one room
 
@@ -9,6 +9,24 @@ levels, star your favourites and switch between them from the sidebar or a dashb
 A plan changes the scene as the day goes on. It leaves lights off until you turn them on.
 
 [Install Light Manager](INSTALL.md) · [Try it in one room](../README.md#try-it-in-one-room) · [See the features](FEATURES.md)
+
+## Beta feedback
+
+Try **Everyday** in one room. Turn the lights on, pick **Reading**, then tap **Auto**.
+Did the lights return to the scene shown on the plan? If you have a wall switch or
+remote, try it too. We’d like to know which step, if any, was confusing.
+
+- [Share feedback](https://github.com/MattH5/HA_Light_Manager/issues/new?template=beta_feedback.md) about setup or everyday use, even if everything worked.
+- [Report a bug](https://github.com/MattH5/HA_Light_Manager/issues/new?template=bug_report.md) with the steps needed to reproduce it.
+
+**One thing we’re watching** — In one test, a bulb in a Hue group reported a lower
+brightness than the other three after returning to Auto. A later test with another
+scene didn’t show the same difference. If this happens, tell us which scene was active,
+whether the bulbs had the same roles and trims, and whether you saw a difference in the room
+or only in Home Assistant.
+
+Treat issue reports as public. Use made-up names and leave out logs, backups, configuration files,
+photos and links to your home. For security concerns, [follow the private reporting guidance](../SECURITY.md).
 
 ## What’s new in 1.1
 

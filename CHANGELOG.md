@@ -2,7 +2,7 @@
 
 Light Manager follows [semantic versioning](https://semver.org). Each release on GitHub has these notes.
 
-## 1.1.0 (unreleased)
+## 1.1.0 (public beta)
 
 [First installation, upgrade notes and limitations](docs/RELEASE_NOTES.md)
 

@@ -6,7 +6,7 @@ Pick a scene for a room, or let the lights follow a daily plan. Light Manager ru
   <a href="docs/images/readme/scenes-and-plans.png"><img src="docs/images/readme/scenes-and-plans.png" width="560" alt="Lounge scenes in dark mode beside the Everyday lighting plan in light mode"></a>
 </p>
 
-[Install](docs/INSTALL.md) · [What’s in 1.1.0](docs/RELEASE_NOTES.md) · [Try it in one room](#try-it-in-one-room) · [Features](docs/FEATURES.md)
+**1.1.0 beta** · [Install](docs/INSTALL.md) · [Try it in one room](#try-it-in-one-room) · [Release notes](docs/RELEASE_NOTES.md) · [Give feedback](docs/RELEASE_NOTES.md#beta-feedback)
 
 - 🌅 [Seven daily plans that follow the clock and the sun](#automatic-daily-scenes)
 - ⭐ [27 scenes to try and favourite by room](#favourite-scenes)
@@ -19,7 +19,7 @@ Pick a scene for a room, or let the lights follow a daily plan. Light Manager ru
 
 ## Try it in one room
 
-[Install Light Manager 1.1.0](docs/INSTALL.md) on Home Assistant 2025.1 or later. Start with a room that already has lights assigned to it.
+Back up Home Assistant, then [install the beta](docs/INSTALL.md) on version 2025.1 or later. Choose a room that already has lights assigned to it.
 
 1. Open **Light Manager** in the Home Assistant sidebar. In **Rooms**, find a room under **Your areas** and tap **Set up**.
 2. Tick the lights you want to use and choose the suggested plan or pick another one.
@@ -166,4 +166,4 @@ Your own cards and automations can also use the room’s scene selector, includi
 </tr>
 </table>
 
-[Settings and automations](docs/REFERENCE.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Credits](CREDITS.md) · [MIT licence](LICENSE)
+[All features](docs/FEATURES.md) · [Settings and automations](docs/REFERENCE.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Credits](CREDITS.md) · [MIT licence](LICENSE)

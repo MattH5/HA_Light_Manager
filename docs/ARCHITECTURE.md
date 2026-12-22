@@ -1,6 +1,6 @@
 # Light Manager architecture
 
-Last updated for 1.1.0 (unreleased), defaults v11, Everyday timing correction.
+Last updated for 1.1.0 (public beta), defaults v11, Everyday timing correction.
 
 Start with the [contributor guide](../CONTRIBUTING.md) for installation and checks.
 Use this map to follow one change from the panel or a control to the lights and back.
