@@ -1,169 +1,95 @@
 # Light Manager for Home Assistant
 
-Pick a scene for a room, or let the lights follow a daily plan. Light Manager runs in Home Assistant and works with the lights you already have there.
+Pick a scene for a room or let the lights follow a daily plan. You can set up your lights, create scenes and choose when they change, all from the Home Assistant sidebar.
+
+**1.1.0 beta** · [Install](docs/INSTALL.md) · [Try it in one room](#try-it-in-one-room) · [Release notes](docs/RELEASE_NOTES.md) · [Give feedback](docs/RELEASE_NOTES.md#beta-feedback)
 
 <p align="center">
   <a href="docs/images/readme/scenes-and-plans.png"><img src="docs/images/readme/scenes-and-plans.png" width="560" alt="Lounge scenes in dark mode beside the Everyday lighting plan in light mode"></a>
 </p>
 
-**1.1.0 beta** · [Install](docs/INSTALL.md) · [Try it in one room](#try-it-in-one-room) · [Release notes](docs/RELEASE_NOTES.md) · [Give feedback](docs/RELEASE_NOTES.md#beta-feedback)
-
-- 🌅 [Seven daily plans that follow the clock and the sun](#automatic-daily-scenes)
-- ⭐ [27 scenes to try and favourite by room](#favourite-scenes)
+- 🌅 [Seven daily plans for different rooms](#automatic-daily-scenes)
+- ⭐ [27 scenes and room favourites](#favourite-scenes)
 - 🎨 [Scene editor and colour effects](#scene-editor)
-- 🎛️ [Switches, remotes and sensors](#switches-and-sensors)
 - 📺 [TV and music controls](#tv-and-music)
+- 🎛️ [Switches, remotes and sensors](#switches-and-sensors)
+- 📱 [Build a dashboard with room cards](#light-manager-cards)
 - 💡 [Hue and Home Assistant scenes](#hue-and-home-assistant-scenes)
-- 🔍 [Existing automations](#existing-automations)
-- 📱 [Dashboard cards](#light-manager-cards)
+- 🔍 [Check for automation conflicts](#existing-automations)
 
 ## Try it in one room
 
-Back up Home Assistant, then [install the beta](docs/INSTALL.md) on version 2025.1 or later. Choose a room that already has lights assigned to it.
+You’ll need Home Assistant **2025.1 or later**. Make a full backup, then [install the beta](docs/INSTALL.md).
 
-1. Open **Light Manager** in the Home Assistant sidebar. In **Rooms**, find a room under **Your areas** and tap **Set up**.
-2. Tick the lights you want to use and choose the suggested plan or pick another one.
-3. You can skip switches and sensors for now. Check whether any other automations control those lights, then tap **Done**.
-4. Switch the lights on. Tap **All scenes…** and try a few. Star the ones you’d like to keep handy.
-
-**Auto** follows your plan. Pick another scene at any time, then tap **Auto** to go back. If you prefer the same scene every time, choose **Default scene** during setup.
+1. Open **Light Manager** in the sidebar. Go to **Rooms**, find a room under **Your areas** and tap **Set up**.
+2. Tick the lights you want to use. Choose a daily plan or select **Default scene** for the same scene every time.
+3. Check whether any other automations control those lights, then tap **Done**. You can add switches and sensors later.
+4. Turn the lights on, open **All scenes…** and try **Reading**. If you chose a plan, tap **Auto** to return to the scene for this time of day.
 
 > **Previewing a scene changes the lights in the room.** Rapid changes in brightness or colour can trigger seizures in people with photosensitive epilepsy. Choose a steady scene if that’s a concern.
 
-## Favourite scenes
+## How it works
 
-<table>
-<tr>
-<td width="38%" align="center">
-  <a href="docs/images/readme/favourites.png"><img src="docs/images/readme/favourites.png" width="225" alt="Lounge favourites with Reading, Golden hour, Relax, Night, Movie night and Aurora"></a>
-</td>
-<td valign="middle">
+### Automatic daily scenes
 
-Star a scene to keep it handy in one room or across the house.
+Set a [daily plan](docs/FEATURES.md#daily-plans) by the clock or around sunrise and sunset. You can have bright, cool light during the day, warmer light in the evening and dimmer lights near bedtime. Lights that are off stay off. When you turn them on, you get the scene for that time of day.
 
-You can use the same **Reading** scene in the lounge and bedroom without setting it up twice.
+Each room can have its own plan. **Study** keeps your desk bright during work hours. **Bathroom** gives you a dim, warm light if you get up in the middle of the night.
 
-</td>
-</tr>
-</table>
+### Favourite scenes
 
-## Automatic daily scenes
+Use the same **Reading** scene in the lounge and bedroom without setting it up twice. Star your favourite scenes in each room and drag them into the order you want on that room’s dashboard card.
 
-<table>
-<tr>
-<td width="38%" align="center">
-  <a href="docs/images/readme/daily.png"><img src="docs/images/readme/daily.png" width="225" alt="Everyday plan with Golden hour set for 30 minutes before sunset and Relax an hour after sunset"></a>
-</td>
-<td valign="middle">
+<p align="center">
+  <a href="docs/images/readme/daily.png"><img src="docs/images/readme/daily.png" width="253" alt="Everyday plan with Golden hour set for 30 minutes before sunset and Relax an hour after sunset"></a>
+  &ensp;
+  <a href="docs/images/readme/favourites.png"><img src="docs/images/readme/favourites.png" width="233" alt="Lounge favourites with Reading, Golden hour, Relax, Night, Movie night and Aurora"></a>
+</p>
 
-A [daily plan](docs/FEATURES.md#daily-plans) changes lights that are already on. If they’re off, the next time you switch them on you get the scene for that time of day.
+### Scene editor
 
-The **Study** plan keeps your desk bright during work hours. The **Bathroom** plan switches to a low, warm white overnight.
+Start with one colour for the whole room, or give your lamps and light strips an accent colour of their own. For tunable white bulbs, choose a shade of white to go with the colours.
 
-</td>
-</tr>
-</table>
+Try **Listening** for a slow fade from indigo to rose, or **Party** for faster colour changes. **Daylight adjustment** lets you brighten a scene during the day without changing how it looks at night.
 
-## Scene editor
+### TV and music
 
-<table>
-<tr>
-<td width="38%" align="center">
-  <a href="docs/images/readme/editor.png"><img src="docs/images/readme/editor.png" width="225" alt="Listening in the scene editor with soft violet lighting"></a>
-</td>
-<td valign="middle">
+Dim the lights with **Movie night** when you press play and switch to **Relax** when you pause. If you use the same speakers for TV and music, choose which inputs start your music scene.
 
-Set the ceiling lights and lamps separately. Use **Daylight adjustment** to brighten just this scene during the day.
+<p align="center">
+  <a href="docs/images/readme/editor.png"><img src="docs/images/readme/editor.png" width="231" alt="Listening in the scene editor with soft violet lighting"></a>
+  &ensp;
+  <a href="docs/images/readme/media.png"><img src="docs/images/readme/media.png" width="227" alt="TV priority, input filter, playback scenes and Auto on stop"></a>
+</p>
 
-Try **Listening** for a slow change from indigo to rose, or **Party** for faster colours.
+### Switches and sensors
 
-</td>
-</tr>
-</table>
+Set up wall switches, remotes, motion sensors and door sensors without writing an automation for each one. If a compatible switch has cut power to your smart bulbs, Light Manager can turn the relay back on automatically.
 
-## Switches and sensors
+### Light Manager cards
 
-<table>
-<tr>
-<td width="38%" align="center">
-  <a href="docs/images/readme/switches.png"><img src="docs/images/readme/switches.png" width="225" alt="Controls for a lounge switch, TV and hall motion sensor"></a>
-</td>
-<td valign="middle">
+Go to **Rooms → Make a dashboard** to [pick a card for each room](docs/DASHBOARDS.md). Drag the rooms into order, then create a dashboard or add a tab to an existing one. You can also use the room’s scene selector, including **Auto**, in your own cards and automations.
 
-Have the hall light come on after sunset and turn off two minutes after the last movement. Set a time limit in case the sensor sticks.
+<p align="center">
+  <a href="docs/images/readme/switches.png"><img src="docs/images/readme/switches.png" width="275" alt="Controls for a lounge switch, TV and hall motion sensor"></a>
+  &ensp;
+  <a href="docs/images/readme/cards.png"><img src="docs/images/readme/cards.png" width="303" alt="Dashboard cards for the study, laundry and kitchen with scenes and brightness controls"></a>
+</p>
 
-Each control has its own switch you can add to a dashboard.
+### Hue and Home Assistant scenes
 
-</td>
-</tr>
-</table>
+Keep using scenes you’ve already made. Open **All scenes…** in a room, scroll to **From Hue and Home Assistant** and star a scene to use it in that room, on its cards or in automations.
 
-## TV and music
+### Existing automations
 
-<table>
-<tr>
-<td width="38%" align="center">
-  <a href="docs/images/readme/media.png"><img src="docs/images/readme/media.png" width="225" alt="TV priority, input filter, playback scenes and Auto on stop"></a>
-</td>
-<td valign="middle">
+Check **Possible conflicts** for automations or Adaptive Lighting settings that use the same lights. If another automation takes over a light, tap **Take back** to restore the room’s scene.
 
-Choose **Movie night** for play and **Relax** for pause. Pick the inputs that count as music so TV audio doesn’t trigger the music scene.
+<p align="center">
+  <a href="docs/images/readme/external.png"><img src="docs/images/readme/external.png" width="262" alt="Hue and Home Assistant scenes available to star in the lounge"></a>
+  &ensp;
+  <a href="docs/images/readme/room.png"><img src="docs/images/readme/room.png" width="257" alt="Lounge lights with a Take back button for a light changed by another automation"></a>
+</p>
 
-When the TV stops, **Auto** can bring back the music scene if you’re still listening.
-
-</td>
-</tr>
-</table>
-
-## Hue and Home Assistant scenes
-
-<table>
-<tr>
-<td width="38%" align="center">
-  <a href="docs/images/readme/external.png"><img src="docs/images/readme/external.png" width="225" alt="Hue and Home Assistant scenes available to star in the lounge"></a>
-</td>
-<td valign="middle">
-
-Open **All scenes…** in a room and scroll to **From Hue and Home Assistant**.
-
-Star an existing scene to use it in that room, on its cards or in automations.
-
-</td>
-</tr>
-</table>
-
-## Existing automations
-
-<table>
-<tr>
-<td width="38%" align="center">
-  <a href="docs/images/readme/room.png"><img src="docs/images/readme/room.png" width="225" alt="Lounge lights with a Take back button for a light changed by another automation"></a>
-</td>
-<td valign="middle">
-
-Check **Possible conflicts** for automations or Adaptive Lighting settings that use the same lights.
-
-If another automation takes over a light, tap **Take back** to restore the room’s scene.
-
-</td>
-</tr>
-</table>
-
-## Light Manager cards
-
-<table>
-<tr>
-<td width="38%" align="center">
-  <a href="docs/images/readme/cards.png"><img src="docs/images/readme/cards.png" width="225" alt="Dashboard cards for the study, laundry and kitchen with scenes and brightness controls"></a>
-</td>
-<td valign="middle">
-
-Go to **Rooms → Make a dashboard** to [choose a card for each room](docs/DASHBOARDS.md).
-
-Your own cards and automations can also use the room’s scene selector, including **Auto**.
-
-</td>
-</tr>
-</table>
+---
 
 [All features](docs/FEATURES.md) · [Settings and automations](docs/REFERENCE.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Credits](CREDITS.md) · [MIT licence](LICENSE)
